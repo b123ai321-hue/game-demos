@@ -1,0 +1,693 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1c1812">
+<title>New Market, 1864: Battle Simulation</title>
+<style>
+:root{--ink:#221c13;--paper:#efe5cb;--paper2:#e4d6b3;--blue:#2c4d8e;--grey:#5b5852;--red:#8e2a1f}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#1c1812;color:var(--ink);font:16px/1.4 Georgia,"Times New Roman",serif;-webkit-text-size-adjust:100%;overflow:hidden;touch-action:manipulation}
+button{font:inherit;color:var(--ink);background:var(--paper);border:1.5px solid var(--ink);border-radius:8px;min-height:44px;min-width:44px;padding:0 12px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+button:active{background:var(--paper2)}
+button.on{background:var(--ink);color:var(--paper)}
+#app{display:flex;flex-direction:column;height:100vh;height:100dvh;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}
+header{display:flex;align-items:center;gap:8px;padding:6px 10px;background:#1c1812;color:var(--paper)}
+header .ttl{flex:1;font-variant:small-caps;letter-spacing:.04em;font-size:17px;line-height:1.1}
+header .ttl small{display:block;font-variant:normal;letter-spacing:0;opacity:.7;font-size:13px;font-style:italic}
+#clock{font-size:22px;font-weight:bold;font-variant-numeric:tabular-nums;letter-spacing:.02em}
+header button{background:transparent;color:var(--paper);border-color:#8d826b}
+#mapWrap{position:relative;flex:1;min-height:44vh;background:var(--paper);overflow:hidden}
+#map{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
+#zoom{position:absolute;right:8px;top:8px;display:flex;flex-direction:column;gap:6px}
+#zoom button{width:52px;padding:0;font-size:20px;background:rgba(239,229,203,.92)}
+#zoom button.on{background:#221c13;color:#efe5cb}
+#badge{position:absolute;left:8px;top:8px;font-size:13px;background:rgba(34,28,19,.85);color:var(--paper);padding:4px 8px;border-radius:6px;pointer-events:none;display:none;max-width:60%}
+#sheet{position:absolute;left:8px;right:8px;bottom:8px;background:var(--paper);border:2px solid var(--ink);border-radius:10px;padding:10px 12px 12px;box-shadow:0 4px 18px rgba(0,0,0,.35);display:none;max-height:70%;overflow:auto}
+#sheet h3{margin:0 44px 2px 0;font-size:18px}
+#sheet .meta{font-size:14px;font-style:italic;opacity:.8}
+#sheet .row{display:flex;gap:14px;margin:6px 0;font-size:15px;flex-wrap:wrap}
+#sheet p{margin:6px 0 0;font-size:15px}
+#sheet .x{position:absolute;right:6px;top:6px;border:none;background:transparent;font-size:22px}
+#panel{background:var(--paper);border-top:2px solid var(--ink);padding:8px 10px 8px;display:flex;flex-direction:column;gap:7px}
+#controls{display:flex;align-items:center;gap:8px}
+#play{width:52px;font-size:20px;padding:0}
+#speed{width:52px;padding:0}
+#slider{flex:1;height:44px;accent-color:#221c13;margin:0;min-width:60px}
+#tally{display:flex;justify-content:space-between;font-size:14px;gap:6px;flex-wrap:wrap}
+#tally b.u{color:var(--blue)} #tally b.c{color:#3c3a36}
+#narr{background:#f6eedb;border:1px solid #b8a985;border-radius:8px;padding:8px 10px;max-height:24vh;overflow:auto}
+#narr .nt{font-weight:bold;font-size:16px}
+#narr .nt span{font-weight:normal;font-style:italic;opacity:.75;font-size:14px}
+#narr .nx{font-size:15px;margin-top:2px}
+#narr.flash{animation:fl .9s}
+@keyframes fl{0%{background:#e0cf9f}100%{background:#f6eedb}}
+#cmdBar{display:none;gap:8px;flex-wrap:wrap}
+#cmdBar button{flex:1;font-weight:bold}
+#cmdBar .hint{width:100%;font-size:14px;font-style:italic}
+#tools{display:flex;gap:6px}
+#tools button{flex:1;font-size:15px;padding:0 6px}
+#modal{position:fixed;inset:0;background:rgba(20,16,10,.6);display:none;align-items:center;justify-content:center;padding:16px;z-index:10}
+#modal .box{background:var(--paper);border:2px solid var(--ink);border-radius:12px;max-width:520px;width:100%;max-height:86vh;overflow:auto;padding:16px}
+#modal h2{margin:0 0 8px;font-size:21px;font-variant:small-caps}
+#modal p,#modal li{font-size:15px}
+#modal .btns{display:flex;flex-direction:column;gap:8px;margin-top:12px}
+#modal .btns button{font-weight:bold}
+#modal a{color:#1d3f7a}
+.logi{display:block;width:100%;text-align:left;margin:4px 0;padding:8px 10px;font-size:15px;min-height:44px}
+.logi i{opacity:.7}
+.key{display:grid;grid-template-columns:44px 1fr;gap:6px 10px;align-items:center;font-size:15px;margin:8px 0}
+.key canvas{width:44px;height:28px}
+@media (min-width:900px){
+ #app{display:grid;grid-template-columns:1fr 400px;grid-template-rows:auto 1fr}
+ header{grid-column:1/3}
+ #mapWrap{min-height:0}
+ #panel{border-top:none;border-left:2px solid var(--ink);overflow:auto}
+ #narr{max-height:none}
+}
+</style>
+</head>
+<body>
+<div id="app">
+ <header>
+  <div class="ttl">Battle of New Market<small>Shenandoah Valley, Va. · May 15, 1864</small></div>
+  <div id="clock">11:00 AM</div>
+  <button id="keyBtn" aria-label="Map key and sources">Key</button>
+ </header>
+ <div id="mapWrap">
+  <canvas id="map" aria-label="Animated battle map"></canvas>
+  <div id="badge"></div>
+  <div id="zoom"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button><button id="zfit" aria-label="Show whole map" style="font-size:15px">All</button><button id="zfol" class="on" aria-label="Follow the action" style="font-size:13px">Follow</button></div>
+  <div id="sheet"><button class="x" id="sheetX" aria-label="Close">✕</button><div id="sheetBody"></div></div>
+ </div>
+ <div id="panel">
+  <div id="controls">
+   <button id="play" aria-label="Play">▶</button>
+   <button id="speed" aria-label="Speed">1×</button>
+   <input id="slider" type="range" min="0" max="300" step="0.5" value="0" aria-label="Time">
+  </div>
+  <div id="tally"></div>
+  <div id="narr"><div class="nt"></div><div class="nx"></div></div>
+  <div id="cmdBar"></div>
+  <div id="tools">
+   <button id="fogBtn">Fog of war</button>
+   <button id="logBtn">Event log</button>
+   <button id="modeBtn">Command mode</button>
+  </div>
+ </div>
+</div>
+<div id="modal"><div class="box" id="modalBox"></div></div>
+<script>
+"use strict";
+// ---------- helpers ----------
+const W=1000,H=1250;
+const $=id=>document.getElementById(id);
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const lerp=(a,b,u)=>a+(b-a)*u;
+const ease=u=>u*u*(3-2*u);
+function hash(n){const x=Math.sin(n*127.1+311.7)*43758.5453;return x-Math.floor(x);}
+const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+function kfAt(k,t){
+ if(t<=k[0][0])return{x:k[0][1],y:k[0][2]};
+ for(let i=1;i<k.length;i++){if(t<=k[i][0]){const a=k[i-1],b=k[i],d=b[0]-a[0];const u=d>0?ease((t-a[0])/d):1;return{x:lerp(a[1],b[1],u),y:lerp(a[2],b[2],u)};}}
+ const l=k[k.length-1];return{x:l[1],y:l[2]};
+}
+function fmtT(t){const m=Math.round(660+t);let h=Math.floor(m/60),mm=m%60;const ap=h>=12?'PM':'AM';h=h>12?h-12:h;return h+':'+String(mm).padStart(2,'0')+' '+ap;}
+const fmtN=n=>Math.round(n).toLocaleString('en-US');
+const pikeX=y=>560+(H-y)*0.064;
+
+// ---------- static unit info ----------
+const UNITS=[
+ {id:'cHQ',side:'C',type:'hq',name:'Breckinridge\u2019s HQ',short:'Breckinridge',cmdr:'Maj. Gen. John C. Breckinridge',str:0,info:'Former U.S. Vice President. Rides near the front; staff officers gallop his orders to brigade and regiment commanders.'},
+ {id:'c51',side:'C',type:'inf',name:'51st Virginia Infantry',short:'51 VA',cmdr:'Wharton\u2019s Brigade',str:650,info:'Wharton\u2019s left. In the final charge, its men worked along the tree line on the river bluff and got in among the Union guns on Bushong\u2019s Hill.'},
+ {id:'c30',side:'C',type:'inf',name:'30th Va. Battalion (sharpshooters)',short:'30 Bn',cmdr:'Wharton\u2019s Brigade',str:350,info:'Skirmishers who led the advance. Torn up by Union artillery near the Bushong house.'},
+ {id:'c62',side:'C',type:'inf',name:'62nd Virginia Mounted Infantry',short:'62 VA',cmdr:'Col. George H. Smith (attached to Wharton)',str:450,info:'Fought beside the cadets and lost heavily, roughly half its men.'},
+ {id:'c26',side:'C',type:'inf',name:'26th Va. Battalion',short:'26 Bn',cmdr:'Echols\u2019 Brigade',str:450,info:'Advanced just to the cadets\u2019 left and claimed Union guns on Bushong\u2019s Hill.'},
+ {id:'cVMI',side:'C',type:'inf',name:'VMI Corps of Cadets',short:'VMI Cadets',cmdr:'Lt. Col. Scott Shipp',str:257,vmi:true,info:'About 257 cadets, many 15 to 17 years old, marched about 85 miles from Lexington. Breckinridge meant to keep them in reserve. 10 were killed or mortally wounded and 47 wounded.'},
+ {id:'c22',side:'C',type:'inf',name:'22nd Virginia Infantry',short:'22 VA',cmdr:'Col. George S. Patton (Echols\u2019 Brigade)',str:550,info:'Commanded by the grandfather of the WWII general. Helped beat back Stahel\u2019s cavalry charge along the Pike.'},
+ {id:'c23',side:'C',type:'inf',name:'23rd Va. Battalion',short:'23 Bn',cmdr:'Echols\u2019 Brigade',str:350,info:'Held the right, east of the Valley Pike.'},
+ {id:'cArt',side:'C',type:'art',name:'McLaughlin\u2019s Artillery',short:'McLaughlin',cmdr:'Maj. William McLaughlin',str:350,info:'Massed guns near the Pike. Canister from them wrecked Stahel\u2019s cavalry charge.'},
+ {id:'cVMIg',side:'C',type:'art',name:'VMI Artillery Section (2 guns)',short:'VMI guns',cmdr:'Cadet section',str:0,vmi:true,info:'Two cadet-crewed guns, counted in the ~257 cadets.'},
+ {id:'cImb',side:'C',type:'cav',name:'Imboden\u2019s Cavalry',short:'Imboden',cmdr:'Brig. Gen. John D. Imboden',str:700,info:'Crossed east of Smith\u2019s Creek to shell and threaten the Union left flank.'},
+ {id:'uHQ',side:'U',type:'hq',name:'Sigel\u2019s HQ',short:'Sigel',cmdr:'Maj. Gen. Franz Sigel',str:0,info:'German-born general. Reached the field around midday. Accounts say he was flustered and gave some orders in German.'},
+ {id:'uMoor',side:'U',type:'inf',name:'Moor\u2019s Brigade (forward line)',short:'Moor',cmdr:'Col. Augustus Moor',str:1100,info:'18th Connecticut, 123rd Ohio and others. Held Manor\u2019s Hill north of town in the morning, then fell back.'},
+ {id:'u1WV',side:'U',type:'inf',name:'1st West Virginia Infantry',short:'1 WV',cmdr:'Thoburn\u2019s Brigade',str:470,info:'Union right, near the river bluff. Joined the failed counterattack.'},
+ {id:'u34MA',side:'U',type:'inf',name:'34th Massachusetts Infantry',short:'34 MA',cmdr:'Col. George D. Wells',str:500,info:'Led the counterattack across the rain-swept field and took its heaviest losses of the day there.'},
+ {id:'u54PA',side:'U',type:'inf',name:'54th Pennsylvania Infantry',short:'54 PA',cmdr:'Thoburn\u2019s Brigade',str:560,info:'Counterattacked beside the 34th Massachusetts and was driven back.'},
+ {id:'u12WV',side:'U',type:'inf',name:'12th West Virginia Infantry',short:'12 WV',cmdr:'Reserve',str:440,info:'Sigel\u2019s last reserve, too thin to stop the Confederate momentum.'},
+ {id:'uKl',side:'U',type:'art',name:'30th New York Battery',short:'von Kleiser',cmdr:'Capt. Alfred von Kleiser',str:120,info:'Five Napoleon guns in the center. The cadets charged straight at this battery and captured a gun.'},
+ {id:'uCar',side:'U',type:'art',name:'Battery D, 1st W.Va. Light Artillery',short:'Carlin',cmdr:'Capt. John Carlin',str:110,info:'Guns on Bushong\u2019s Hill near the bluff.'},
+ {id:'uSnow',side:'U',type:'art',name:'Battery B, Maryland Light Artillery',short:'Snow',cmdr:'Capt. Alonzo Snow',str:110,info:'Fought on Manor\u2019s Hill in the morning, then on the new line.'},
+ {id:'uDuP',side:'U',type:'art',name:'Battery B, 5th U.S. Artillery',short:'DuPont',cmdr:'Capt. Henry A. du Pont',str:140,info:'Covered the retreat, falling back gun by gun, so the army got away.'},
+ {id:'uSt',side:'U',type:'cav',name:'Stahel\u2019s Cavalry Division',short:'Stahel',cmdr:'Maj. Gen. Julius Stahel',str:2000,info:'About 2,000 horsemen. A charge south along the Pike was cut to pieces by Confederate guns and infantry.'},
+ {id:'uOH',side:'U',type:'inf',name:'28th & 116th Ohio (late arrivals)',short:'Ohio (late)',cmdr:'Arriving from the north',str:725,info:'Strung out on the muddy Pike. Most arrived too late to matter.'},
+];
+const UMAP={};UNITS.forEach(u=>UMAP[u.id]=u);
+const TOTAL={C:UNITS.filter(u=>u.side==='C').reduce((a,u)=>a+u.str,0),U:UNITS.filter(u=>u.side==='U').reduce((a,u)=>a+u.str,0)};
+
+// ---------- scenario ----------
+const CAD_RES=[[0,450,1210],[62,450,1200],[115,500,960],[150,500,760]];
+const HQ_BASE=[[0,420,1080],[62,430,1060],[95,540,930],[130,545,770],[165,545,690]];
+const O={x:472,y:528};
+function courierTime(a,b){return dist(a,b)/45+1.5;}
+
+function buildScenario(cmd){
+ const S={cmd,k:{},fire:{},loss:{},couriers:[],events:[]};
+ const cadT=cmd.cadetsT, p22T=cmd.pull22T;
+ const D=Math.min(cadT??Infinity,p22T??Infinity);
+ S.D=D;
+ const hq0=t=>kfAt(HQ_BASE,t);
+ // cadets
+ let cad=null;
+ if(cadT!=null){
+  const from=hq0(cadT),at=kfAt(CAD_RES,cadT);
+  const arr=cadT+courierTime(from,at), start=arr+1, p0=kfAt(CAD_RES,start);
+  const early=cadT<150;
+  const tgt=early?{x:472,y:645}:O;
+  const inPos=start+dist(p0,tgt)/10;
+  cad={arr,start,inPos,early,p0,tgt};
+ }
+ let p22=null;
+ if(p22T!=null){
+  const c22pos={x:585,y:600};
+  const arr=p22T+courierTime(hq0(p22T),c22pos), start=arr+1;
+  p22={arr,start,inPos:start+dist(c22pos,{x:485,y:552})/10};
+ }
+ const gap=!(cad && cad.inPos<=176);
+ let F=Infinity,filler=null;
+ if(cad){F=cad.inPos;filler='cad';}
+ if(p22&&p22.inPos<F){F=p22.inPos;filler='22';}
+ const stahelBreak=!!(p22&&p22.start<210);
+ let outcome,Tc;
+ if(!gap){outcome='early';Tc=245;}
+ else if(F<=228){outcome=filler==='22'?'win22':'win';Tc=filler==='22'?255:245;}
+ else if(F<=250){outcome='costly';Tc=Math.round(F+15);}
+ else{outcome='held';Tc=Infinity;}
+ if(stahelBreak&&outcome==='win22')Tc=258;
+ const Tb=Tc+20, win=outcome!=='held';
+ Object.assign(S,{cad,p22,gap,F,filler,outcome,Tc,Tb,stahelBreak,win});
+ const k=S.k, FE=Math.min(Tc+17,300);
+ const C=(Tc>300?330:Tc);
+
+ // --- Confederate HQ
+ k.cHQ=HQ_BASE.slice(); if(win){k.cHQ.push([Tc,535,640],[Tc+20,520,500],[Tc+55,560,330]);}
+ // --- Confederate line units: base to 245, then branch
+ function confLine(id,base,A,B,Cp,heldP){
+  const kk=base.slice();
+  if(win){kk.push([Tc,A[0],A[1]],[Tc+17,B[0],B[1]],[Tc+57,Cp[0],Cp[1]]);}
+  else{kk.push([245,A[0],A[1]],[262,heldP[0],heldP[1]]);}
+  k[id]=kk;
+ }
+ confLine('c51',[[0,380,1060],[62,380,1060],[100,360,880],[130,340,700],[165,340,640],[180,340,560],[205,335,520]],[335,505],[360,370],[450,250],[340,560]);
+ const c30b=[[0,450,1010],[60,450,1000],[95,470,860],[130,440,690],[165,440,640],[178,430,565]];
+ if(gap)c30b.push([186,420,630],[225,430,600]);else c30b.push([200,430,545]);
+ confLine('c30',c30b,gap?[430,600]:[430,545],[430,400],[500,290],[440,665]);
+ const c62b=[[0,480,1080],[62,480,1070],[100,500,880],[130,500,700],[165,505,640],[178,505,560]];
+ if(gap)c62b.push([186,530,620],[210,525,600],[240,520,550]);else c62b.push([205,515,545],[240,520,545]);
+ confLine('c62',c62b,[520,548],[545,400],[590,285],[530,645]);
+ confLine('c26',[[0,440,1150],[62,440,1150],[110,470,930],[140,460,760],[175,420,700],[215,410,560],[240,405,522]],[405,520],[420,385],[490,270],[410,600]);
+ // 22nd
+ if(p22){
+  const base=[[0,540,1110],[62,540,1110],[105,580,900],[135,580,720],[165,580,660],[180,585,600],[p22.start,585,600],[p22.inPos,485,552]];
+  if(win)base.push([Tc,490,550],[Tc+17,515,395],[Tc+57,560,285]);else base.push([245,485,552],[262,490,630]);
+  k.c22=base;
+ } else confLine('c22',[[0,540,1110],[62,540,1110],[105,580,900],[135,580,720],[165,580,660],[180,585,600],[230,585,590]],[585,580],[592,420],[622,290],[585,600]);
+ // 23rd
+ const c23b=[[0,600,1120],[62,600,1120],[105,640,910],[135,650,720],[165,650,670],[180,650,610]];
+ if(stahelBreak)c23b.push([206,650,610],[216,662,700],[240,652,615]);
+ confLine('c23',c23b,[652,600],[658,450],[672,320],[652,610]);
+ // cadets
+ if(!cad){k.cVMI=CAD_RES.slice();}
+ else{
+  const kk=CAD_RES.filter(x=>x[0]<cad.start); kk.push([cad.start,cad.p0.x,cad.p0.y]);
+  if(cad.early){kk.push([cad.inPos,472,645]);if(cad.inPos<165)kk.push([165,472,645]);kk.push([Math.max(178,cad.inPos+5),472,560],[205,472,530]);}
+  else{const mid={x:lerp(cad.p0.x,O.x,.55)+6,y:lerp(cad.p0.y,O.y,.55)};kk.push([lerp(cad.start,cad.inPos,.55),mid.x,mid.y],[cad.inPos,O.x,O.y]);}
+  if(win){kk.push([Tc,472,526],[Tc+9,488,442],[Tc+17,490,388]);}
+  else{const tt=Math.max(cad.inPos,245);kk.push([tt,O.x,O.y],[tt+15,472,578]);}
+  k.cVMI=kk;
+ }
+ k.cVMIg=[[0,470,1150],[62,470,1150],[110,520,900],[160,532,725],[220,540,640]];if(win)k.cVMIg.push([Tc+20,540,640],[Tc+45,540,520]);
+ k.cArt=[[0,440,1092],[60,440,1092],[95,560,900],[140,592,700],[165,596,655]];if(win)k.cArt.push([Tc+20,596,655],[Tc+50,618,420]);
+ k.cImb=[[0,880,1050],[60,880,1040],[110,905,800],[160,900,600],[230,890,520]];if(win)k.cImb.push([Tc+20,890,520],[Tc+60,870,380]);
+
+ // --- Union
+ k.uHQ=[[0,640,110],[60,600,330],[110,540,315],[170,520,318]];if(win)k.uHQ.push([Tb,525,318],[Tb+12,610,210],[Tb+40,652,92]);
+ k.uMoor=[[0,520,790],[85,520,790],[115,525,620],[140,565,440],[160,565,320]];if(win)k.uMoor.push([Tb,565,320],[Tb+40,665,100]);
+ k.uSnow=[[0,566,812],[84,566,812],[118,590,385]];if(win)k.uSnow.push([Tc+17,590,385],[Tc+50,640,172]);
+ k.uCar=[[0,580,130],[60,420,250],[100,335,325]];if(win)k.uCar.push([Tc+15,335,325],[Tc+50,580,168]);
+ k.uKl=[[0,600,90],[60,520,250],[100,492,372]];if(win)k.uKl.push([Tc+17,492,372],[Tc+48,600,182]);
+ k.u12WV=[[0,640,40],[60,560,200],[105,480,290]];if(win)k.u12WV.push([Tb,480,295],[Tb+10,470,320],[Tb+42,625,158]);
+ k.uOH=[[0,640,-60],[120,640,-40],[250,604,170]];if(win)k.uOH.push([Tb+5,604,170],[Tb+40,640,90]);
+ k.uDuP=[[0,650,-50],[150,650,0],[225,625,222]];
+ // Stahel
+ k.uSt=[[0,700,620],[80,690,480],[150,665,420],[203,665,420]];
+ if(stahelBreak)k.uSt.push([212,622,640],[219,606,705],[236,682,340]);else k.uSt.push([213,620,640],[226,682,335]);
+ if(win)k.uSt.push([Tb,682,335],[Tb+40,705,112]);
+ // counterattack units
+ function counter(id,S0,ret,pre){
+  const kk=pre.slice();kk.push([225,S0[0],S0[1]]);
+  const v=5; let ts;
+  if(outcome==='held')ts=255;else if(outcome==='costly')ts=Math.min(F+2,252);else ts=240;
+  const deep=S0[1]+v*(ts-225);
+  kk.push([ts,S0[0]+(id==='u34MA'?15:0)*((ts-225)/30),deep]);
+  if(win){kk.push([ts+10,S0[0],S0[1]+(deep-S0[1])*0.3],[Math.max(ts+11,Tc+10),S0[0],S0[1]+(deep-S0[1])*0.3],[Tc+22,S0[0]+30,S0[1]-35],[Tb+40,ret[0],ret[1]]);}
+  else kk.push([285,S0[0],deep-30]);
+  k[id]=kk;
+ }
+ counter('u1WV',[360,388],[560,140],[[0,580,175],[60,440,250],[95,360,380]]);
+ counter('u34MA',[440,395],[612,122],[[0,610,150],[60,470,260],[95,440,392]]);
+ counter('u54PA',[540,404],[650,132],[[0,625,120],[60,560,260],[95,540,402]]);
+
+ // --- fire windows
+ const f=S.fire;
+ f.cArt=[[0,55],[90,130],[160,win?Tc+20:300]]; f.cVMIg=[[160,win?Tc+20:300]];
+ f.c30=[[60,180],[225,FE]]; f.c51=[[165,FE]]; f.c62=[[168,184],[225,FE]]; f.c26=[[215,FE]];
+ f.c22=[[180,FE]]; f.c23=[[200,FE]]; f.cImb=[[150,280]];
+ if(cad)f.cVMI=[[Math.min(cad.inPos,FE),FE]];
+ f.uSnow=[[0,82],[120,FE]]; f.uCar=[[100,FE]]; f.uKl=[[100,FE]]; f.uMoor=[[60,112]];
+ f.u1WV=[[200,FE]]; f.u34MA=[[200,FE]]; f.u54PA=[[200,FE]]; f.u12WV=win?[[Tb-4,Tb+10]]:[];
+ f.uDuP=win?[[Tb,345]]:[];
+
+ // --- losses: base windows [a,b,amt]
+ const base={c51:[[150,265,110]],c30:[[150,262,40]],c62:[[165,190,150],[225,265,91]],cVMI:[[200,225,25],[225,250,12],[250,265,20]],
+  c22:[[200,265,40]],c23:[[200,265,15]],c26:[[215,265,15]],cArt:[[0,300,8]],cImb:[[150,300,5]],
+  uMoor:[[60,120,120],[262,300,128]],u34MA:[[225,250,120],[255,280,101]],u54PA:[[225,250,94],[255,280,80]],u1WV:[[225,250,30],[255,280,28]],
+  u12WV:[[262,290,43]],uSt:[[203,225,50]],uKl:[[180,265,25]],uCar:[[180,265,12]],uSnow:[[0,265,6]],uDuP:[[265,300,4]]};
+ const mod=JSON.parse(JSON.stringify(base));
+ const sh=(arr,dt)=>arr.map(w=>[w[0]+dt,w[1]+dt,w[2]]);
+ if(win&&Tc!==245){const dt=Tc-245;['u34MA','u54PA','u1WV'].forEach(id=>mod[id]=[mod[id][0],...sh([mod[id][1]],dt)]);['uMoor','u12WV','uDuP'].forEach(id=>mod[id]=mod[id].map(w=>w[0]>=255?[w[0]+dt,w[1]+dt,w[2]]:w));}
+ if(!cad)mod.cVMI=[];
+ else if(cad.early)mod.cVMI=[[cad.inPos,265,86]];
+ else mod.cVMI=[[cad.inPos-22,cad.inPos,25],[cad.inPos,Math.min(cad.inPos+25,300),12+(outcome==='costly'?12:0)+(outcome==='held'?8:0)],...(win?[[Tc+3,Tc+20,20]]:[])];
+ if(!gap)mod.c62=[[165,190,80],[225,265,91]];
+ if(outcome==='win22'){mod.c22=[[200,270,100]];if(stahelBreak){mod.c23=[[205,265,75]];mod.cArt=[[0,300,33]];mod.uSt=[[203,236,80]];}}
+ if(outcome==='costly'){mod.c62.push([225,250,50]);mod.c30.push([225,250,40]);mod.u34MA[1][2]=70;mod.u54PA[1][2]=56;}
+ if(outcome==='held'){mod.c62=[[165,190,150],[225,262,170]];mod.c30=[[150,262,100]];mod.c51=[[150,265,150]];
+  mod.u34MA=[[225,260,150]];mod.u54PA=[[225,260,114]];mod.u1WV=[[225,260,40]];mod.uMoor=[[60,120,120]];mod.u12WV=[];mod.uKl=[[180,300,25]];mod.uDuP=[];}
+ S.lossBase=base;S.lossMod=mod;
+
+ // --- couriers [send, from, to, msg, bugle]
+ const cr=S.couriers;
+ const add=(t,f,to,msg,bug)=>cr.push({t,f,to,msg,bug});
+ add(55,'cHQ','c51','\u201CAdvance on Manor\u2019s Hill.\u201D','Forward!');add(55,'cHQ','c22','\u201CEchols, follow in support.\u201D','Forward!');
+ add(57,'cHQ','cImb','\u201CCross Smith\u2019s Creek. Hit their flank.\u201D','Mount!');
+ add(72,'uHQ','uMoor','\u201CFall back to Bushong\u2019s Hill.\u201D','Retreat');
+ add(122,'cHQ','c51','\u201CHalt and re-form the line.\u201D','Halt!');add(122,'cHQ','c22','\u201CHalt and re-form.\u201D','Halt!');
+ add(145,'uHQ','uKl','\u201CMass your fire on their center.\u201D','Fire!');
+ add(160,'cHQ','c51','\u201CRenew the attack.\u201D','Forward!');add(160,'cHQ','c22','\u201CRenew the attack.\u201D','Forward!');
+ if(gap)add(181,'c62','cHQ','Aide\u2019s report: \u201CA gap at the Bushong house!\u201D',null);
+ if(cad)add(cadT,'cHQ','cVMI','\u201CPut the boys in.\u201D (as reported)','Forward!');
+ if(p22)add(p22T,'cHQ','c22','\u201CPatton, close the gap in the center!\u201D','Left face!');
+ add(197,'uHQ','uSt','\u201CCharge down the Pike!\u201D','Charge!');
+ add(217,'uHQ','u34MA','\u201CCounterattack!\u201D','Charge!');add(217,'uHQ','u54PA','\u201CForward!\u201D','Charge!');add(218,'uHQ','u1WV','\u201CForward!\u201D','Charge!');
+ if(win){add(Tc-4,'cHQ','c51','\u201CCharge! Take those guns!\u201D','Charge!');add(Tc-4,'cHQ','c62','\u201CCharge!\u201D','Charge!');if(cad)add(Tc-3,'cHQ','cVMI','\u201CFix bayonets! Charge!\u201D','Charge!');add(Tc-4,'cHQ','c22','\u201CForward!\u201D','Charge!');
+  add(Tb-2,'uHQ','u12WV','\u201CHold them!\u201D','Fire!');add(Tb+1,'uHQ','uDuP','\u201CCover the retreat.\u201D','Fire!');add(Tb+1,'uHQ','uMoor','\u201CRetreat to Rude\u2019s Hill.\u201D','Retreat');}
+ cr.forEach(c=>{const a=posOf(S,c.f,c.t),b0=posOf(S,c.to,c.t);let arr=c.t+courierTime(a,b0);const b=posOf(S,c.to,arr);c.arr=c.t+courierTime(a,b);c.a=a;c.b=posOf(S,c.to,c.arr);});
+
+ // --- events
+ const E=S.events, ev=(t,title,text,fx,fy)=>E.push({t,title,text,fx,fy});
+ ev(0,'A wet morning','Rain-soaked fields. Breckinridge\u2019s ~4,100 men are on Shirley\u2019s Hill south of town. Sigel\u2019s lead brigade holds Manor\u2019s Hill to the north; most of his ~6,300 are still strung out up the muddy Valley Pike. The guns trade shots.',430,1100);
+ ev(30,'Command without radios','Every order moves at horse speed: a courier gallops it to a colonel, then bugles and drums pass it to the men. Watch for the courier dots and \ud83d\udcef calls.',540,950);
+ ev(55,'Noon: Breckinridge attacks','Couriers ride out with the order to advance. Wharton\u2019s brigade leads, with Echols behind and the cadets far back in reserve.',430,1060);
+ ev(62,'Sigel reaches the field','Sigel arrives around midday and orders his forward line back to a stronger position on Bushong\u2019s Hill.',600,330);
+ ev(95,'Through New Market','The Confederate line pushes north through the town and up Manor\u2019s Hill. Moor\u2019s Union brigade falls back.',560,900);
+ ev(125,'Re-forming','Breckinridge halts to straighten his line. Sigel builds a new line on Bushong\u2019s Hill, with batteries along the crest and Stahel\u2019s cavalry on his left.',470,360);
+ ev(150,'The storm','A thunderstorm soaks the fields. Smoke and rain hang low, so commanders on both sides can barely see.',500,600);
+ ev(165,'The assault resumes','Wharton and Echols advance on Bushong\u2019s Hill. Union guns open on the center around the Bushong house.',475,545);
+ if(gap){ev(180,'2:00 PM: a gap opens','Union shells shred the 62nd Virginia and 30th Battalion. They fall back, leaving a hole of 100+ yards in the center by the Bushong house.',475,560);
+  ev(185,'An aide reaches Breckinridge','A rider reports the gap. The only reserve left is the VMI cadets.',545,690);}
+ if(cad&&!cad.early&&cadT>=181)ev(cadT,'\u201CPut the boys in\u201D','Breckinridge reportedly said: \u201CPut the boys in, and may God forgive me for the order.\u201D A courier rides to Lt. Col. Scott Shipp\u2019s ~257 cadets.',500,760);
+ if(cad&&(cad.early||cadT<181))ev(cadT,'You commit the cadets early','The courier rides to Shipp. The cadets march up to join the front line before any gap appears.',500,760);
+ if(p22)ev(p22T,'The 22nd shifts left','Patton\u2019s 22nd Virginia is ordered off the right flank to plug the center.',585,600);
+ ev(203,stahelBreak?'Stahel\u2019s charge hits a thin flank':'Stahel\u2019s cavalry charges',stahelBreak?'With the 22nd gone, Union horsemen drive the 23rd back and reach McLaughlin\u2019s guns before canister stops them.':'About 2,000 Union horsemen charge south along the Pike. McLaughlin\u2019s guns and the 22nd and 23rd Virginia cut them up in the mud.',620,640);
+ if(cad&&!cad.early){ev(Math.round(cad.inPos-8),'Shipp is hit','The cadets march into artillery fire near the Bushong house. Shipp is wounded by a shell fragment; cadets fall, and the ranks close up.',475,590);
+  ev(Math.round(cad.inPos),'At the orchard fence','The cadets take position along a rail fence in the orchard, filling the gap.',472,528);}
+ ev(225,'Union counterattack','The 34th Massachusetts, 54th Pennsylvania and 1st West Virginia advance across the rain-swept field toward the Bushong farm.',450,450);
+ if(outcome==='win'||outcome==='early'||outcome==='win22')ev(241,'The counterattack fails','Volleys from the fence line break the Union advance. The 34th Massachusetts takes its heaviest losses of the day.',450,440);
+ if(outcome==='costly')ev(Math.round(F+2),'The gap is closed, barely','Union infantry had pushed into the gap. The late reinforcements stop them at the Bushong farm.',470,520);
+ if(win){ev(Tc,'The final charge','Bayonets fixed, the Confederate line surges forward. The cadets slog through a muddy wheat field, later called the Field of Lost Shoes, as the mud pulls their shoes off.',490,440);
+  ev(Tc+17,'The guns are taken',(cad?'The cadets overrun a gun of von Kleiser\u2019s 30th New York Battery; a cadet climbs on it waving the VMI flag. They take roughly 80 prisoners. ':'')+'The 51st Virginia and 26th Battalion get among the Union guns on Bushong\u2019s Hill.',492,372);
+  ev(Tb,'Sigel\u2019s line breaks','The Union line collapses. The 12th West Virginia tries to hold, but it is too thin.',520,330);
+  ev(Tb+12,'Retreat north','Du Pont\u2019s battery covers the retreat gun by gun. The Union army heads for the North Fork bridge.',630,215);}
+ else ev(255,'The center gives way','Union troops pour through the gap to the Bushong house. The Confederate center falls back toward New Market.',475,560);
+ const endTxt={win:'Confederate victory. Sigel retreats across the North Fork and burns the bridge at nightfall.',early:'Confederate victory. The gap never opened, but the cadets spent longer under fire.',win22:'Confederate victory, but stripping the right flank was risky.',costly:'A costly Confederate victory. The charge came late and Sigel got away in better order.',held:'Alternate history: the Union holds Bushong\u2019s Hill and Breckinridge falls back to New Market.'};
+ ev(298,'4:00 PM: Aftermath',endTxt[outcome]+(cmd.history?' Losses (approx.): Confederate ~531, including 10 cadets killed or mortally wounded and 47 wounded; Union ~841. The Valley was safe for now, until the Union came back in June.':''),560,330);
+ E.sort((a,b)=>a.t-b.t);
+ return S;
+}
+function posOf(S,id,t){return kfAt(S.k[id],t);}
+function lossAt(S,id,t){
+ const sum=(ws,tt)=>(ws||[]).reduce((a,w)=>a+w[2]*clamp((tt-w[0])/(w[1]-w[0]),0,1),0);
+ const D=S.D;
+ if(!isFinite(D)||S.cmd.history)return sum(S.lossMod[id],t);
+ const td=Math.min(t,D);
+ return sum(S.lossBase[id],td)+sum(S.lossMod[id],t)-sum(S.lossMod[id],td);
+}
+function firing(S,id,t){return (S.fire[id]||[]).some(w=>t>=w[0]&&t<=w[1]);}
+
+// ---------- state ----------
+let mode='history';
+let S=buildScenario({cadetsT:195,history:true});
+let follow=true,camSnap=true;let T=0,playing=false,speed=1,fog=false,selected=null,lastEv=-1,cmdChoice={cadetsT:null,pull22T:null},cmdPaused=false,ended=false;
+
+// ---------- canvas & view ----------
+const cv=$('map'),ctx=cv.getContext('2d');let cw=0,ch=0,dpr=1;
+const view={s:1,ox:0,oy:0,fit:1};
+function resize(){
+ const r=cv.getBoundingClientRect();dpr=Math.min(window.devicePixelRatio||1,3);cw=r.width;ch=r.height;
+ cv.width=Math.round(cw*dpr);cv.height=Math.round(ch*dpr);
+ const prevFit=view.fit,rel=view.s/prevFit;
+ view.fit=Math.min(cw/W,ch/H);
+ if(!resize.done){fitView();resize.done=true;}else{view.s=view.fit*rel;clampView();}
+}
+function fitView(){view.s=view.fit;view.ox=(cw-W*view.s)/2;view.oy=(ch-H*view.s)/2;}
+function clampView(){
+ view.s=clamp(view.s,view.fit,view.fit*5);
+ const mw=W*view.s,mh=H*view.s;
+ view.ox=mw<=cw?(cw-mw)/2:clamp(view.ox,cw-mw,0);
+ view.oy=mh<=ch?(ch-mh)/2:clamp(view.oy,ch-mh,0);
+}
+function zoomAt(f,sx,sy){const wx=(sx-view.ox)/view.s,wy=(sy-view.oy)/view.s;view.s*=f;view.s=clamp(view.s,view.fit,view.fit*5);view.ox=sx-wx*view.s;view.oy=sy-wy*view.s;clampView();}
+const toS=p=>({x:p.x*view.s+view.ox,y:p.y*view.s+view.oy});
+
+// ---------- terrain (cached) ----------
+const RIVER=[[110,1260],[175,1080],[140,900],[232,760],[212,600],[262,450],[228,300],[300,175],[450,105],[640,74],[820,58],[1010,40]];
+const CREEK=[[870,1260],[805,1050],[855,850],[792,650],[832,450],[785,300],[765,185],[715,82]];
+function smoothPath(c,pts){c.beginPath();c.moveTo(pts[0][0],pts[0][1]);for(let i=1;i<pts.length-1;i++){const mx=(pts[i][0]+pts[i+1][0])/2,my=(pts[i][1]+pts[i+1][1])/2;c.quadraticCurveTo(pts[i][0],pts[i][1],mx,my);}const l=pts[pts.length-1];c.lineTo(l[0],l[1]);}
+let terrain=null;
+function buildTerrain(){
+ const SC=2,oc=document.createElement('canvas');oc.width=W*SC;oc.height=H*SC;const c=oc.getContext('2d');c.scale(SC,SC);
+ const ink='#221c13';
+ c.fillStyle='#efe5cb';c.fillRect(0,0,W,H);
+ // paper grain
+ for(let i=0;i<14000;i++){c.fillStyle=`rgba(90,70,40,${0.03+hash(i)*0.06})`;c.fillRect(hash(i*3.1)*W,hash(i*7.7)*H,0.8+hash(i*1.3)*1.4,0.8);}
+ for(let i=0;i<40;i++){const g=c.createRadialGradient(0,0,0,0,0,1);c.save();c.translate(hash(i*9)*W,hash(i*11)*H);c.scale(60+hash(i)*120,40+hash(i*2)*90);g.addColorStop(0,'rgba(150,120,70,.07)');g.addColorStop(1,'rgba(150,120,70,0)');c.fillStyle=g;c.beginPath();c.arc(0,0,1,0,7);c.fill();c.restore();}
+ // fields stipple
+ function stipple(poly,n,mark,seed){c.save();c.beginPath();poly.forEach((p,i)=>i?c.lineTo(p[0],p[1]):c.moveTo(p[0],p[1]));c.closePath();c.clip();const xs=poly.map(p=>p[0]),ys=poly.map(p=>p[1]);const x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);c.strokeStyle='rgba(34,28,19,.45)';c.lineWidth=.7;for(let i=0;i<n;i++){const x=lerp(x0,x1,hash(seed+i*1.7)),y=lerp(y0,y1,hash(seed+i*2.9));c.beginPath();if(mark==='w'){c.moveTo(x-1.5,y+1.5);c.lineTo(x,y-1.5);c.lineTo(x+1.5,y+1.5);}else{c.arc(x,y,.6,0,7);}c.stroke();}c.restore();}
+ stipple([[410,395],[575,388],[585,488],[415,492]],900,'w',11);
+ stipple([[330,600],[460,590],[455,700],[320,720]],300,'d',33);
+ stipple([[600,700],[760,690],[770,830],[610,840]],260,'d',55);
+ stipple([[620,420],[760,420],[770,560],[620,560]],240,'d',77);
+ // hills with hachures
+ function hill(cx,cy,rx,ry,seed){c.strokeStyle='rgba(34,28,19,.55)';for(let r=0;r<3;r++){c.lineWidth=.6;c.setLineDash([3,3]);c.beginPath();c.ellipse(cx,cy,rx*(0.45+r*0.27),ry*(0.45+r*0.27),0,0,7);c.stroke();}c.setLineDash([]);
+  const N=Math.round((rx+ry)*0.9);c.lineWidth=.8;for(let i=0;i<N;i++){const a=i/N*Math.PI*2,j=hash(seed+i);const r0=0.72+j*0.1,r1=1.0+j*0.18;c.beginPath();c.moveTo(cx+Math.cos(a)*rx*r0,cy+Math.sin(a)*ry*r0);c.lineTo(cx+Math.cos(a)*rx*r1,cy+Math.sin(a)*ry*r1);c.stroke();}}
+ hill(420,1105,135,72,1);hill(510,795,110,52,2);hill(420,335,175,62,3);hill(630,205,90,42,4);
+ // river
+ c.lineCap='round';c.lineJoin='round';
+ smoothPath(c,RIVER);c.strokeStyle=ink;c.lineWidth=30;c.stroke();smoothPath(c,RIVER);c.strokeStyle='#cfd3c8';c.lineWidth=26;c.stroke();
+ for(let k=-1;k<=1;k++){c.save();c.translate(k*5,k*3);smoothPath(c,RIVER);c.strokeStyle='rgba(44,77,142,.28)';c.lineWidth=.8;c.setLineDash([6,5+k]);c.stroke();c.restore();}
+ c.setLineDash([]);
+ // bluff hachures on east bank
+ c.strokeStyle='rgba(34,28,19,.6)';c.lineWidth=.8;
+ for(let y=280;y<640;y+=5){const t=(y-280);const x=y<450?lerp(262,228,(450-y)/170)+0:lerp(262,212,(y-450)/150);const xx=(y<450?lerp(228,262,(y-300)/150):lerp(262,212,(y-450)/150))+18;c.beginPath();c.moveTo(xx,y);c.lineTo(xx+8+hash(y)*6,y+1);c.stroke();}
+ // creek
+ smoothPath(c,CREEK);c.strokeStyle=ink;c.lineWidth=11;c.stroke();smoothPath(c,CREEK);c.strokeStyle='#cfd3c8';c.lineWidth=8;c.stroke();
+ // woods on bluff
+ function trees(x0,y0,x1,y1,n,seed){for(let i=0;i<n;i++){const x=lerp(x0,x1,hash(seed+i)),y=lerp(y0,y1,hash(seed+i*1.9));c.beginPath();c.arc(x,y,4+hash(i+seed)*2,0,7);c.fillStyle='rgba(239,229,203,.9)';c.fill();c.strokeStyle=ink;c.lineWidth=.8;c.stroke();c.beginPath();c.moveTo(x-1,y+2);c.lineTo(x+2,y-1);c.stroke();}}
+ trees(272,290,318,430,40,5);trees(250,470,290,560,18,6);trees(700,250,760,330,14,7);
+ // roads
+ function road(pts,w,dash){c.beginPath();pts.forEach((p,i)=>i?c.lineTo(p[0],p[1]):c.moveTo(p[0],p[1]));c.setLineDash(dash||[]);c.strokeStyle=ink;c.lineWidth=w;c.stroke();if(!dash){c.beginPath();pts.forEach((p,i)=>i?c.lineTo(p[0],p[1]):c.moveTo(p[0],p[1]));c.strokeStyle='#efe5cb';c.lineWidth=w-3;c.stroke();}c.setLineDash([]);}
+ road([[pikeX(H+10),H+10],[pikeX(-10),-10]],9);
+ road([[pikeX(985),985],[760,1000],[1010,1030]],6);
+ road([[pikeX(955),955],[380,952],[200,960]],6);
+ road([[pikeX(556),556],[482,546]],1.5,[4,3]);
+ road([[pikeX(1040),1040],[470,1060],[400,1160]],1.5,[4,3]);
+ // bridge at pike/river crossing
+ c.save();c.translate(pikeX(74),74);c.rotate(-0.06);c.fillStyle='#efe5cb';c.fillRect(-9,-20,18,40);c.strokeStyle=ink;c.lineWidth=2;c.strokeRect(-9,-20,18,40);for(let y=-16;y<20;y+=5){c.beginPath();c.moveTo(-9,y);c.lineTo(9,y);c.lineWidth=.6;c.stroke();}c.restore();
+ // town blocks
+ c.lineWidth=.7;for(let y=890;y<1040;y+=24){for(const dx of [-58,-30,14,40]){const x=pikeX(y)+dx;c.fillStyle='rgba(34,28,19,.12)';c.fillRect(x,y,20,16);c.strokeStyle=ink;c.strokeRect(x,y,20,16);for(let h=2;h<20;h+=4){c.beginPath();c.moveTo(x+h,y);c.lineTo(x+h-3,y+16);c.stroke();}}}
+ // church
+ c.fillStyle=ink;c.fillRect(pikeX(870)-48,866,8,8);
+ // mud depression (Field of Lost Shoes)
+ c.save();c.beginPath();c.ellipse(492,440,58,24,-.05,0,7);c.clip();c.strokeStyle='rgba(60,40,20,.55)';c.lineWidth=.8;for(let y=410;y<470;y+=3.5){c.beginPath();for(let x=430;x<560;x+=6)c.lineTo(x,y+Math.sin(x*.3+y)*1.2);c.stroke();}c.restore();
+ // orchard
+ for(let x=428;x<=506;x+=13)for(let y=494;y<=528;y+=11){c.beginPath();c.arc(x+(y%2)*3,y,3.2,0,7);c.fillStyle='#efe5cb';c.fill();c.strokeStyle=ink;c.lineWidth=.8;c.stroke();}
+ // fences (zigzag)
+ function fence(x0,y0,x1,y1){const n=Math.hypot(x1-x0,y1-y0)/5;c.beginPath();for(let i=0;i<=n;i++){const u=i/n;c.lineTo(lerp(x0,x1,u)+(i%2?1.5:-1.5),lerp(y0,y1,u)+(i%2?1.5:-1.5));}c.strokeStyle=ink;c.lineWidth=.8;c.stroke();}
+ fence(420,486,512,486);fence(410,394,580,388);fence(410,394,415,492);
+ // Bushong house & barn
+ c.fillStyle=ink;c.fillRect(466,538,15,11);c.fillRect(490,546,10,8);
+ // frame
+ c.strokeStyle=ink;c.lineWidth=4;c.strokeRect(4,4,W-8,H-8);c.lineWidth=1;c.strokeRect(12,12,W-24,H-24);
+ // compass
+ c.save();c.translate(930,1150);c.strokeStyle=ink;c.fillStyle=ink;c.lineWidth=1.2;c.beginPath();c.arc(0,0,30,0,7);c.stroke();c.beginPath();c.moveTo(0,-44);c.lineTo(7,0);c.lineTo(0,10);c.lineTo(-7,0);c.closePath();c.fill();c.beginPath();c.moveTo(-40,0);c.lineTo(40,0);c.stroke();c.restore();
+ // scale bar (approx: 1 mile ~ 330 units)
+ c.fillStyle=ink;c.fillRect(40,1205,165,5);c.fillStyle='#efe5cb';c.fillRect(40+55,1206,55,3);
+ terrain=oc;
+}
+const LABELS=[
+ ['North Fork Shenandoah River',150,960,-1.32,14,'i'],['Smith\u2019s Creek',845,780,-1.45,13,'i'],['Valley Pike',pikeX(1150)+16,1150,-1.507,12,'i'],
+ ['NEW MARKET',640,960,0,15,'b'],['Shirley\u2019s Hill',420,1190,0,14,'i'],['Manor\u2019s Hill',395,800,0,13,'i'],['Bushong\u2019s Hill',380,262,0,14,'i'],
+ ['Bushong House',420,560,0,12,''],['Field of Lost Shoes',492,478,0,12,'i'],['Rude\u2019s Hill',700,205,0,12,'i'],
+ ['Bridge to Mt. Jackson',pikeX(74)+70,96,0,12,'i'],['Road to Luray',880,1040,0,11,'i'],['N',930,1092,0,14,'b'],['~1/2 mile',122,1228,0,11,'i'],
+];
+
+// ---------- smoke ----------
+const puffImg=(()=>{const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d');const gr=g.createRadialGradient(32,32,2,32,32,32);gr.addColorStop(0,'rgba(250,248,240,.95)');gr.addColorStop(.6,'rgba(220,214,200,.6)');gr.addColorStop(1,'rgba(200,194,180,0)');g.fillStyle=gr;g.fillRect(0,0,64,64);return c;})();
+function computePuffs(t){
+ const out=[];const wind={x:1.6,y:-0.5};
+ for(const id in S.fire){const u=UMAP[id];const art=u.type==='art';const iv=art?0.7:1.1,life=art?10:7;
+  for(const w of S.fire[id]){const a=Math.max(w[0],t-life),b=Math.min(w[1],t);if(b<a)continue;
+   for(let s=Math.ceil(a/iv)*iv;s<=b;s+=iv){const age=t-s;const p=posOf(S,id,s);const hs=hash(s*13.3+id.length*7+id.charCodeAt(1));
+    const off=art?(hs-.5)*24:(hs-.5)*unitW(u);const dy=(UMAP[id].side==='C'?-1:1)*(art?10:6);
+    out.push({x:p.x+off+wind.x*age,y:p.y+dy+wind.y*age,r:(art?14:9)+age*(art?3.2:2.2),a:(1-age/life)*(art?.75:.55)});}}}
+ return out;
+}
+function smokeAt(puffs,p){let d=0;for(const q of puffs){const dd=Math.hypot(q.x-p.x,q.y-p.y);if(dd<q.r)d+=q.a*(1-dd/q.r);}return Math.min(1,d);}
+function rainAt(t){if(t<140)return .15;if(t<150)return lerp(.15,.5,(t-140)/10);if(t<228)return .5;if(t<268)return 1;return .45;}
+
+// ---------- drawing ----------
+function unitW(u){if(u.type==='inf')return 16+u.str/15;if(u.type==='cav')return 46;if(u.type==='art')return 26;return 14;}
+function drawFlag(c,x,y,side,vmi,s){c.strokeStyle='#221c13';c.lineWidth=1.2/s*0.9+0.6;c.beginPath();c.moveTo(x,y);c.lineTo(x,y-18);c.stroke();
+ const fx=x+0.5,fy=y-18,fw=11,fh=7.5;
+ if(vmi){c.fillStyle='#f7f3e6';c.fillRect(fx,fy,fw,fh);c.strokeRect(fx,fy,fw,fh);c.fillStyle='#221c13';c.beginPath();c.arc(fx+fw/2,fy+fh/2,1.8,0,7);c.fill();}
+ else if(side==='U'){c.fillStyle='#f7f3e6';c.fillRect(fx,fy,fw,fh);c.fillStyle='#8e2a1f';for(let i=0;i<4;i++)c.fillRect(fx,fy+i*2,fw,1);c.fillStyle='#2c4d8e';c.fillRect(fx,fy,5,4);c.strokeRect(fx,fy,fw,fh);}
+ else{c.fillStyle='#8e2a1f';c.fillRect(fx,fy,fw,fh);c.strokeStyle='#f0e6cc';c.lineWidth=1;c.beginPath();c.moveTo(fx,fy);c.lineTo(fx+fw,fy+fh);c.moveTo(fx+fw,fy);c.lineTo(fx,fy+fh);c.stroke();c.strokeStyle='#221c13';c.strokeRect(fx,fy,fw,fh);}
+}
+function drawUnit(c,u,p,v,t,alpha){
+ const col=u.side==='U'?'#2c4d8e':'#5b5852';const w=unitW(u),h=13;c.globalAlpha=alpha;
+ const routed=v.speed>4.5&&v.away;
+ if(u.type==='hq'){c.fillStyle=col;c.strokeStyle='#221c13';c.lineWidth=1.5;c.beginPath();c.arc(p.x,p.y,8,0,7);c.fill();c.stroke();c.fillStyle='#efe5cb';c.beginPath();c.arc(p.x,p.y,3,0,7);c.fill();drawFlag(c,p.x,p.y-7,u.side,false,view.s);c.globalAlpha=1;return;}
+ if(routed&&u.type!=='art'){c.fillStyle=col;for(let i=0;i<14;i++){const ox=(hash(i*3+u.id.length)-.5)*w*1.2,oy=(hash(i*5+u.id.charCodeAt(1))-.5)*26;c.fillRect(p.x+ox-2,p.y+oy-2,4,4);}drawFlag(c,p.x,p.y,u.side,u.vmi,view.s);c.globalAlpha=1;return;}
+ if(u.type==='art'){const n=u.id==='cVMIg'?2:3;for(let i=0;i<n;i++){const x=p.x+(i-(n-1)/2)*11,y=p.y;c.strokeStyle='#221c13';c.lineWidth=1.2;c.fillStyle=col;c.beginPath();c.arc(x,y+2,3.2,0,7);c.fill();c.stroke();c.lineWidth=2.6;c.strokeStyle=col;c.beginPath();c.moveTo(x,y+1);c.lineTo(x,u.side==='C'?y-8:y+10);c.stroke();c.lineWidth=.8;c.strokeStyle='#221c13';c.stroke();}
+  if(firing(S,u.id,t)&&hash(Math.floor(t*3)+u.id.length)>.55){c.fillStyle='rgba(255,200,80,.9)';c.beginPath();c.arc(p.x,u.side==='C'?p.y-12:p.y+14,4,0,7);c.fill();}
+  c.globalAlpha=1;return;}
+ const x=p.x-w/2,y=p.y-h/2;
+ c.fillStyle=col;c.fillRect(x,y,w,h);
+ c.strokeStyle='rgba(239,229,203,.45)';c.lineWidth=.8;for(let i=3;i<w;i+=3.5){c.beginPath();c.moveTo(x+i,y);c.lineTo(x+i-3,y+h);c.stroke();}
+ if(u.type==='cav'){c.strokeStyle='#efe5cb';c.lineWidth=1.6;c.beginPath();c.moveTo(x,y+h);c.lineTo(x+w,y);c.stroke();}
+ c.strokeStyle='#221c13';c.lineWidth=1.4;c.strokeRect(x,y,w,h);
+ if(u.vmi){c.strokeStyle='#f7f3e6';c.lineWidth=1.4;c.strokeRect(x+2,y+2,w-4,h-4);}
+ if(firing(S,u.id,t)){c.fillStyle='rgba(255,210,90,.95)';const fy=u.side==='C'?y-2:y+h+2;for(let i=0;i<4;i++){if(hash(Math.floor(t*4)+i*7+u.id.length)>.5)c.fillRect(x+w*(i+.5)/4-1,fy-1,2.2,2.2);}}
+ drawFlag(c,p.x+(u.side==='U'?-w/2+4:w/2-4)*0,y,u.side,u.vmi,view.s);
+ c.globalAlpha=1;
+}
+function unitView(u,t){const p=posOf(S,u.id,t),q=posOf(S,u.id,t-1);const sp=Math.hypot(p.x-q.x,p.y-q.y);const dy=p.y-q.y;const away=u.side==='C'?dy>1:dy<-1;return{p,speed:sp,away};}
+function statusOf(u,t,v){
+ const notes={cVMI:S.cad?[[S.cad.start,S.cad.inPos,'Marching into artillery fire'],[S.cad.inPos-9,S.cad.inPos-7,'Lt. Col. Shipp wounded']]:[]};
+ for(const n of (notes[u.id]||[]))if(t>=n[0]&&t<=n[1])return n[2];
+ if(S.win&&u.id==='uKl'&&t>=S.Tc+17)return'Lost a gun to the cadets; withdrawing';
+ if(u.type==='hq')return v.speed>1?'Riding to a new position':'Watching through the smoke';
+ if(v.speed>4.5&&v.away)return u.side==='U'?'Retreating in disorder':'Falling back';
+ if(v.speed>1){if(v.away)return'Falling back';return u.type==='cav'&&v.speed>6?'Charging':'Advancing';}
+ if(firing(S,u.id,t))return u.type==='art'?'Firing':'Engaged, firing';
+ if(t<5&&u.side==='U'&&u.id!=='uMoor'&&u.id!=='uSnow')return'Marching south on the Pike';
+ return'Holding position';
+}
+
+let placed=[];
+function tryLabel(text,x,y,size,opts={}){
+ ctx.font=`${opts.b?'bold ':''}${opts.i?'italic ':''}${size}px Georgia,serif`;const w=ctx.measureText(text).width;
+ const box={x:x-w/2-3,y:y-size/2-3,w:w+6,h:size+6};
+ if(!opts.force)for(const b of placed){if(box.x<b.x+b.w&&box.x+box.w>b.x&&box.y<b.y+b.h&&box.y+box.h>b.y)return false;}
+ placed.push(box);
+ if(opts.bg){ctx.fillStyle=opts.bg;ctx.beginPath();ctx.roundRect?ctx.roundRect(box.x,box.y,box.w,box.h,4):ctx.rect(box.x,box.y,box.w,box.h);ctx.fill();if(opts.border){ctx.strokeStyle=opts.border;ctx.lineWidth=1;ctx.stroke();}}
+ ctx.textAlign='center';ctx.textBaseline='middle';
+ if(!opts.bg){ctx.lineWidth=3;ctx.strokeStyle='rgba(239,229,203,.9)';ctx.strokeText(text,x,y);}
+ ctx.fillStyle=opts.color||'#221c13';ctx.fillText(text,x,y);return true;
+}
+
+function render(){
+ if(!terrain)return;
+ const t=T;ctx.setTransform(dpr,0,0,dpr,0,0);ctx.fillStyle='#e4d6b3';ctx.fillRect(0,0,cw,ch);
+ ctx.setTransform(dpr*view.s,0,0,dpr*view.s,dpr*view.ox,dpr*view.oy);
+ ctx.drawImage(terrain,0,0,W,H);
+ const puffs=computePuffs(t);
+ // fog of war visibility
+ const vis={};const views={};
+ UNITS.forEach(u=>{views[u.id]=unitView(u,t);});
+ const rf=1-rainAt(t)*0.3;
+ UNITS.forEach(u=>{vis[u.id]=true;if(fog&&u.side==='U'){vis[u.id]=false;const p=views[u.id].p;const R=280*rf*(1-0.55*smokeAt(puffs,p));for(const c of UNITS){if(c.side==='C'&&dist(views[c.id].p,p)<R){vis[u.id]=true;break;}}}});
+ // focus pulse
+ const ce=currentEvent();if(ce&&t-ce.t<10&&ce.fx){const a=1-(t-ce.t)/10;ctx.strokeStyle=`rgba(142,42,31,${.7*a})`;ctx.lineWidth=2.5/view.s;const r=(18+((performance.now()/40)%30))/view.s*view.fit*2.2;ctx.beginPath();ctx.arc(ce.fx,ce.fy,r,0,7);ctx.stroke();}
+ // captured gun marker
+ if(S.win&&t>=S.Tc+17){const x=492,y=375;ctx.strokeStyle='#221c13';ctx.fillStyle='#5b5852';ctx.lineWidth=1.2;ctx.beginPath();ctx.arc(x,y+2,3.4,0,7);ctx.fill();ctx.stroke();ctx.lineWidth=2.6;ctx.strokeStyle='#5b5852';ctx.beginPath();ctx.moveTo(x,y+1);ctx.lineTo(x+9,y-6);ctx.stroke();if(S.cad)drawFlag(ctx,x-4,y-2,'C',true,view.s);}
+ // units
+ const order=UNITS.slice().sort((a,b)=>(a.type==='hq')-(b.type==='hq'));
+ for(const u of order){if(t<2&&u.id==='uOH')continue;const v=views[u.id];if(!vis[u.id])continue;drawUnit(ctx,u,v.p,v,t,1);}
+ if(selected){const v=views[selected];if(v&&vis[selected]){ctx.strokeStyle='#8e2a1f';ctx.lineWidth=2.4/view.s;ctx.setLineDash([5/view.s,4/view.s]);ctx.beginPath();ctx.arc(v.p.x,v.p.y,unitW(UMAP[selected])/2+12,0,7);ctx.stroke();ctx.setLineDash([]);}}
+ // smoke
+ for(const q of puffs){ctx.globalAlpha=q.a;ctx.drawImage(puffImg,q.x-q.r,q.y-q.r,q.r*2,q.r*2);}ctx.globalAlpha=1;
+ // couriers
+ const active=[];
+ for(const c of S.couriers){if(t>=c.t&&t<=c.arr){const fromV=c.f[0]==='c'?'C':'U';if(fog&&fromV==='U')continue;const u=(t-c.t)/(c.arr-c.t);const x=lerp(c.a.x,c.b.x,u),y=lerp(c.a.y,c.b.y,u);
+  ctx.strokeStyle='rgba(34,28,19,.45)';ctx.lineWidth=1.2/view.s;ctx.setLineDash([4/view.s,4/view.s]);ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(c.b.x,c.b.y);ctx.stroke();ctx.setLineDash([]);
+  const r=5.5/view.s*view.fit*1.4;ctx.fillStyle=fromV==='U'?'#2c4d8e':'#221c13';ctx.strokeStyle='#f7f3e6';ctx.lineWidth=1.5/view.s;ctx.beginPath();ctx.arc(x,y,Math.max(r,4),0,7);ctx.fill();ctx.stroke();
+  for(let i=1;i<5;i++){const uu=Math.max(0,u-i*0.03);ctx.fillStyle=`rgba(120,100,70,${.3-i*.06})`;ctx.beginPath();ctx.arc(lerp(c.a.x,c.b.x,uu),lerp(c.a.y,c.b.y,uu),3,0,7);ctx.fill();}
+  active.push({c,x,y});}}
+ // rain (screen space)
+ ctx.setTransform(dpr,0,0,dpr,0,0);
+ const ri=rainAt(t),n=Math.round(90*ri),now=performance.now()/1000;
+ ctx.strokeStyle=`rgba(60,60,70,${.18+ri*.15})`;ctx.lineWidth=1;ctx.beginPath();
+ for(let i=0;i<n;i++){const sx=(hash(i)*cw*1.2+now*60*(0.6+hash(i*2)))%(cw*1.2)-cw*.1,sy=(hash(i*3)*ch+now*(500+hash(i*5)*200))%ch;ctx.moveTo(sx,sy);ctx.lineTo(sx-4,sy+14);}ctx.stroke();
+ // labels
+ placed=[];
+ for(const a of active){const s=toS(a);tryLabel('\ud83d\udc0e '+a.c.msg,clamp(s.x,90,cw-90),s.y-18,13,{bg:'rgba(247,243,230,.95)',border:'#221c13',force:true,b:true});}
+ for(const c of S.couriers){if(c.bug&&t>=c.arr&&t<=c.arr+6){if(fog&&c.to[0]==='u')continue;const s=toS(posOf(S,c.to,t));tryLabel('\ud83d\udcef '+c.bug,s.x,s.y-30,13,{bg:'rgba(34,28,19,.88)',color:'#f7f3e6',b:true});}}
+ const pri=u=>u.vmi&&u.type==='inf'?0:u.type==='hq'?1:u.type==='inf'?2:3;
+ for(const u of UNITS.slice().sort((a,b)=>pri(a)-pri(b))){if(!vis[u.id]||(t<2&&u.id==='uOH'))continue;const s=toS(views[u.id].p);const sz=view.s/view.fit>1.6?13:12;tryLabel(u.short,s.x,s.y+(u.type==='art'?16:14),sz,{b:true,color:u.side==='U'?'#1d3a73':'#221c13'});}
+ if(S.win&&t>=S.Tc+17){const s=toS({x:492,y:362});tryLabel('Captured gun',s.x,s.y-10,12,{i:true});}
+ for(const L of LABELS){const s=toS({x:L[1],y:L[2]});if(s.x<-50||s.x>cw+50||s.y<-20||s.y>ch+20)continue;
+  if(L[3]){ctx.save();ctx.translate(s.x,s.y);ctx.rotate(L[3]);ctx.font=`italic ${L[4]}px Georgia,serif`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineWidth=3;ctx.strokeStyle='rgba(239,229,203,.85)';ctx.strokeText(L[0],0,0);ctx.fillStyle='#221c13';ctx.fillText(L[0],0,0);ctx.restore();}
+  else tryLabel(L[0],s.x,s.y,L[4],{i:L[5]==='i',b:L[5]==='b'});}
+ // fog vignette
+ if(fog){ctx.fillStyle='rgba(30,26,20,.08)';ctx.fillRect(0,0,cw,ch);}
+}
+
+// ---------- UI ----------
+function camera(dt){
+ if(!follow)return;const e=currentEvent();if(!e)return;
+ const zt=view.fit*(cw<700?2.1:1.45);
+ const k=camSnap?1:1-Math.exp(-dt*2.2);camSnap=false;
+ const cx=(cw/2-view.ox)/view.s,cy=(ch/2-view.oy)/view.s;
+ view.s=lerp(view.s,zt,k);const nx=lerp(cx,e.fx,k),ny=lerp(cy,e.fy,k);
+ view.ox=cw/2-nx*view.s;view.oy=ch/2-ny*view.s;clampView();
+}
+function currentEvent(){let e=null;for(const x of S.events)if(x.t<=T)e=x;return e;}
+function updateUI(){
+ $('clock').textContent=fmtT(T);$('slider').value=T;
+ let lc=0,lu=0;UNITS.forEach(u=>{const l=lossAt(S,u.id,T);if(u.side==='C')lc+=l;else lu+=l;});
+ $('tally').innerHTML=`<span><b class="c">Confederate</b> ~${fmtN(TOTAL.C)} · lost ~${fmtN(lc)}</span><span><b class="u">Union</b> ~${fmtN(TOTAL.U)} · lost ~${fmtN(lu)}</span>`;
+ const idx=S.events.filter(e=>e.t<=T).length-1;
+ if(idx!==lastEv){lastEv=idx;const e=S.events[Math.max(idx,0)];$('narr').querySelector('.nt').innerHTML=`${e.title} <span>${fmtT(e.t)}</span>`;$('narr').querySelector('.nx').textContent=e.text;const n=$('narr');n.classList.remove('flash');void n.offsetWidth;n.classList.add('flash');}
+ $('play').textContent=playing?'❚❚':'▶';$('play').setAttribute('aria-label',playing?'Pause':'Play');
+ const b=$('badge');const bits=[];if(mode==='command')bits.push('Command mode: you are Breckinridge');if(fog)bits.push('Fog of war: Confederate view');b.style.display=bits.length?'block':'none';b.textContent=bits.join(' · ');
+ if(selected)showSheet(selected);
+ if(mode==='command')updateCmdBar();
+}
+function showSheet(id){const u=UMAP[id];const v=unitView(u,T);const l=lossAt(S,id,T);
+ const str=u.str?`<span>Men: ~${fmtN(u.str-l)} of ~${fmtN(u.str)}</span><span>Losses: ~${fmtN(l)}</span>`:'';
+ $('sheetBody').innerHTML=`<h3>${u.name}</h3><div class="meta">${u.side==='U'?'Union':'Confederate'} · ${u.cmdr}</div><div class="row"><span><b>${statusOf(u,T,v)}</b></span>${str}</div><p>${u.info}</p>`;
+ $('sheet').style.display='block';}
+$('sheetX').onclick=()=>{selected=null;$('sheet').style.display='none';};
+
+function setT(t){T=clamp(t,0,300);updateUI();}
+$('slider').addEventListener('input',e=>{if(mode==='command')return;setT(+e.target.value);});
+$('play').onclick=()=>{if(T>=300&&mode==='history')T=0;if(ended)return;playing=!playing;updateUI();};
+$('speed').onclick=()=>{speed=speed===1?2:speed===2?4:1;$('speed').textContent=speed+'×';};
+$('fogBtn').onclick=()=>{fog=!fog;$('fogBtn').classList.toggle('on',fog);updateUI();};
+function setFollow(v){follow=v;$('zfol').classList.toggle('on',v);}
+$('zin').onclick=()=>{setFollow(false);zoomAt(1.5,cw/2,ch/2);};$('zout').onclick=()=>{setFollow(false);zoomAt(1/1.5,cw/2,ch/2);};$('zfit').onclick=()=>{setFollow(false);fitView();};$('zfol').onclick=()=>setFollow(!follow);
+
+function modal(html){$('modalBox').innerHTML=html;$('modal').style.display='flex';}
+function closeModal(){$('modal').style.display='none';}
+$('modal').addEventListener('click',e=>{if(e.target.id==='modal'&&!cmdPaused)closeModal();});
+$('logBtn').onclick=()=>{
+ const items=S.events.filter(e=>e.t<=T+0.01).slice().reverse();
+ modal(`<h2>Event log</h2>${mode==='history'?'<p><i>Tap an entry to jump there.</i></p>':''}${items.map(e=>`<button class="logi" data-t="${e.t}"><i>${fmtT(e.t)}</i> · <b>${e.title}</b></button>`).join('')||'<p>Nothing yet.</p>'}<div class="btns"><button id="mClose">Close</button></div>`);
+ document.querySelectorAll('.logi').forEach(b=>b.onclick=()=>{if(mode==='history'){setT(+b.dataset.t+0.01);}closeModal();});$('mClose').onclick=closeModal;};
+function keyCanvas(draw){const c=document.createElement('canvas');c.width=88;c.height=56;const g=c.getContext('2d');g.scale(2,2);g.fillStyle='#efe5cb';g.fillRect(0,0,44,28);g.translate(4,4);g.scale(.82,.82);draw(g);return c.toDataURL();}
+$('keyBtn').onclick=()=>{
+ const inf=s=>keyCanvas(g=>{const save=S;drawUnit(g,{side:s,type:'inf',str:250,id:'k'+s,short:''},{x:22,y:21},{speed:0},-999,1);});
+ const items=[[inf('U'),'Union regiment, with its flag'],[inf('C'),'Confederate regiment'],[keyCanvas(g=>{drawUnit(g,{side:'C',type:'inf',str:250,id:'kv',vmi:true},{x:22,y:21},{speed:0},-999,1);}),'VMI cadets (white flag)'],
+  [keyCanvas(g=>{drawUnit(g,{side:'U',type:'cav',str:0,id:'kc'},{x:22,y:21},{speed:0},-999,1);}),'Cavalry'],[keyCanvas(g=>{drawUnit(g,{side:'C',type:'art',str:0,id:'ka'},{x:22,y:16},{speed:0},-999,1);}),'Artillery battery'],
+  [keyCanvas(g=>{g.fillStyle='#221c13';g.strokeStyle='#f7f3e6';g.lineWidth=1.5;g.beginPath();g.arc(14,14,5,0,7);g.fill();g.stroke();g.setLineDash([3,3]);g.strokeStyle='#221c13';g.beginPath();g.moveTo(20,14);g.lineTo(42,14);g.stroke();}),'Courier carrying an order. It takes minutes to arrive.']];
+ modal(`<h2>Key</h2>${items.map(i=>`<div class="key"><img src="${i[0]}" width="44" height="28" alt=""><span>${i[1]}</span></div>`).join('')}
+ <p>\ud83d\udcef A bugle or drum call passing an order to the men. Grey clouds are gun smoke. Yellow flashes mean a unit is firing.</p>
+ <p><b>Fog of war</b> shows only the Union troops that Confederate soldiers could see through range, rain and smoke.</p>
+ <p><b>Command mode</b> puts you in Breckinridge\u2019s place. You decide when to commit the cadets, and the outcome comes from a simple what-if model, not history.</p>
+ <h2>What\u2019s approximate</h2><ul>
+ <li>Totals engaged, ~6,275 Union and ~4,087 Confederate, and losses, ~841 Union and ~531 Confederate, come from the American Battlefield Trust. Other sources give slightly different numbers.</li>
+ <li>The cadets: about 257, with 10 killed or mortally wounded and 47 wounded (VMI Archives, NPS).</li>
+ <li>Regiment sizes, positions, exact times and each unit\u2019s losses are estimates. Accounts differ by up to an hour on when the cadets went in.</li>
+ <li>Breckinridge\u2019s words come from later accounts, which is why they are marked \u201Creportedly.\u201D</li>
+ <li>The map is simplified, and the Mt. Jackson bridge is really a few miles farther north.</li></ul>
+ <p>Sources:<br><a href="https://www.battlefields.org/learn/civil-war/battles/new-market">American Battlefield Trust: New Market</a><br><a href="https://home.nps.gov/articles/000/battle-of-new-market.htm">NPS: Battle of New Market</a><br><a href="https://libguides.vmi.edu/archives-research-guides/New-Market">VMI Archives: New Market</a><br><a href="https://www.loc.gov/item/99448860/">1914 Colonna battlefield map (LOC)</a></p>
+ <div class="btns"><button id="mClose">Close</button></div>`);$('mClose').onclick=closeModal;};
+
+// ---------- command mode ----------
+function rebuild(){S=buildScenario(Object.assign({},cmdChoice));lastEv=-2;}
+function startCommand(){
+ mode='command';cmdChoice={cadetsT:null,pull22T:null};ended=false;rebuild();T=120;playing=false;speed=2;$('speed').textContent='2×';
+ $('modeBtn').textContent='Exit command';$('modeBtn').classList.add('on');$('slider').disabled=true;$('cmdBar').style.display='flex';
+ modal(`<h2>You are Breckinridge</h2><p>It\u2019s 1:00 PM. Your line is north of New Market, facing Sigel\u2019s guns on Bushong\u2019s Hill. Your only reserve is the <b>VMI Corps of Cadets</b>, about 257 teenagers who have never been in battle.</p><p>Every order goes by courier, so it takes minutes to arrive and more minutes for troops to march. Commit the cadets too early and they sit under artillery fire; too late and the line may break.</p><div class="btns"><button id="mGo">Take command</button></div>`);
+ $('mGo').onclick=()=>{closeModal();playing=true;updateUI();};updateUI();
+}
+function exitCommand(){mode='history';ended=false;cmdPaused=false;S=buildScenario({cadetsT:195,history:true});lastEv=-2;$('modeBtn').textContent='Command mode';$('modeBtn').classList.remove('on');$('slider').disabled=false;$('cmdBar').style.display='none';closeModal();playing=false;setT(0);}
+$('modeBtn').onclick=()=>{mode==='history'?startCommand():exitCommand();};
+function orderCadets(){if(cmdChoice.cadetsT!=null)return;cmdChoice.cadetsT=Math.round(T*2)/2;rebuild();updateUI();}
+function order22(){if(cmdChoice.pull22T!=null)return;cmdChoice.pull22T=Math.round(T*2)/2;rebuild();updateUI();}
+let cmdSig='';
+function updateCmdBar(){
+ const can22=S.gap&&T>=185&&cmdChoice.pull22T==null&&T<280;
+ const canCad=cmdChoice.cadetsT==null&&T<280;
+ const sig=[canCad,can22,cmdChoice.cadetsT,cmdChoice.pull22T].join();if(sig===cmdSig)return;cmdSig=sig;
+ let h='';
+ if(canCad)h+=`<button id="bCad">Commit the cadets</button>`;
+ if(can22)h+=`<button id="b22">Send 22nd Va. to the gap</button>`;
+ const st=[];if(cmdChoice.cadetsT!=null)st.push(`Cadets ordered at ${fmtT(cmdChoice.cadetsT)}`);if(cmdChoice.pull22T!=null)st.push(`22nd ordered at ${fmtT(cmdChoice.pull22T)}`);
+ h+=`<div class="hint">${st.length?st.join(' · ')+'. Couriers are riding.':'Orders go by courier and take a few minutes to arrive.'}</div>`;
+ $('cmdBar').innerHTML=h;if($('bCad'))$('bCad').onclick=orderCadets;if($('b22'))$('b22').onclick=order22;
+}
+function gapPrompt(){
+ cmdPaused=true;playing=false;updateUI();
+ modal(`<h2>An aide gallops up</h2><p>\u201CGeneral, the 62nd and the 30th Battalion are falling back. There\u2019s a gap at the Bushong house, and the Yankee guns are pouring fire into it!\u201D</p><p>Your only reserve is the cadets. You could also strip Patton\u2019s 22nd Virginia off your right flank, but Union cavalry is massing there.</p><div class="btns">${cmdChoice.cadetsT==null?'<button id="g1">\u201CPut the boys in.\u201D Commit the cadets</button>':''}<button id="g2">Send the 22nd Virginia from the right</button><button id="g3">Wait and hold for now</button></div>`);
+ const done=()=>{cmdPaused=false;closeModal();playing=true;updateUI();};
+ if($('g1'))$('g1').onclick=()=>{orderCadets();done();};$('g2').onclick=()=>{order22();done();};$('g3').onclick=done;
+}
+function endCommand(){
+ ended=true;playing=false;let lc=0,lu=0;UNITS.forEach(u=>{const l=lossAt(S,u.id,300);if(u.side==='C')lc+=l;else lu+=l;});
+ const cadL=lossAt(S,'cVMI',300);
+ const titles={win:'Victory, as in history',early:'Victory, at a price for the cadets',win22:'Victory without the cadets',costly:'A costly victory',held:'The Union holds the field'};
+ const txt={win:'You filled the gap in time. The Union counterattack broke against the fence line, and your charge carried Bushong\u2019s Hill, much as it really happened.',
+  early:'Committing the cadets early kept the gap from ever opening, but it left them under artillery fire longer.',
+  win22:S.stahelBreak?'Pulling the 22nd closed the gap, but it left your right thin just as Stahel\u2019s cavalry charged. McLaughlin\u2019s guns barely stopped them.':'The 22nd closed the gap without the cadets. That was a risk if the Union cavalry had pushed harder on the right.',
+  costly:'Help arrived after the Union counterattack had already pushed into the gap. You won, but late, and Sigel got away in better order.',
+  held:'With nobody filling the gap in time, the Union counterattack broke your center. In this what-if, Breckinridge falls back to New Market and the Valley stays open to Sigel.'};
+ modal(`<h2>${titles[S.outcome]}</h2><p>${txt[S.outcome]}</p><p>Your losses: ~${fmtN(lc)} (cadets: ~${fmtN(cadL)})<br>Union losses: ~${fmtN(lu)}</p><p><i>History: ~531 Confederate (57 cadets, 10 killed or mortally wounded) and ~841 Union. Your result comes from a simple what-if model.</i></p><div class="btns"><button id="e1">Try again</button><button id="e2">Watch the real battle</button></div>`);
+ $('e1').onclick=()=>{closeModal();startCommand();};$('e2').onclick=()=>{exitCommand();};
+}
+
+// ---------- input ----------
+const ptrs=new Map();let pan=null,pinch=null;
+cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,{x:e.offsetX,y:e.offsetY});
+ if(ptrs.size===1)pan={x:e.offsetX,y:e.offsetY,ox:view.ox,oy:view.oy,moved:0};
+ else if(ptrs.size===2){const [a,b]=[...ptrs.values()];pinch={d:Math.hypot(a.x-b.x,a.y-b.y),s:view.s};pan=null;}});
+cv.addEventListener('pointermove',e=>{if(!ptrs.has(e.pointerId))return;ptrs.set(e.pointerId,{x:e.offsetX,y:e.offsetY});
+ if(pinch&&ptrs.size===2){const [a,b]=[...ptrs.values()];const d=Math.hypot(a.x-b.x,a.y-b.y);const mx=(a.x+b.x)/2,my=(a.y+b.y)/2;setFollow(false);zoomAt((pinch.s*d/pinch.d)/view.s,mx,my);}
+ else if(pan){const dx=e.offsetX-pan.x,dy=e.offsetY-pan.y;pan.moved=Math.max(pan.moved,Math.hypot(dx,dy));if(pan.moved>6){setFollow(false);view.ox=pan.ox+dx;view.oy=pan.oy+dy;clampView();}}});
+function up(e){if(pan&&pan.moved<=8&&ptrs.size===1)tap(e.offsetX,e.offsetY);ptrs.delete(e.pointerId);if(ptrs.size<2)pinch=null;if(ptrs.size===0)pan=null;}
+cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',e=>{ptrs.delete(e.pointerId);pan=null;pinch=null;});
+cv.addEventListener('wheel',e=>{e.preventDefault();setFollow(false);zoomAt(e.deltaY<0?1.15:1/1.15,e.offsetX,e.offsetY);},{passive:false});
+function tap(sx,sy){let best=null,bd=1e9;const puffs=fog?computePuffs(T):null;
+ for(const u of UNITS){if(fog&&u.side==='U'){/* hidden units not tappable */const p=posOf(S,u.id,T);const R=280*(1-rainAt(T)*.3)*(1-0.55*smokeAt(puffs,p));if(!UNITS.some(c=>c.side==='C'&&dist(posOf(S,c.id,T),p)<R))continue;}
+  const s=toS(posOf(S,u.id,T));const d=Math.hypot(s.x-sx,s.y-sy)-unitW(u)*view.s/2*0.8;if(d<bd){bd=d;best=u;}}
+ if(best&&bd<26){selected=best.id;showSheet(best.id);}else{selected=null;$('sheet').style.display='none';}}
+
+// ---------- loop ----------
+let last=performance.now();
+function frame(now){const dt=Math.min(0.1,(now-last)/1000);last=now;
+ if(playing&&!cmdPaused){const prev=T;T=Math.min(300,T+dt*2.5*speed);
+  if(mode==='command'){
+   const aide=S.couriers.find(c=>c.f==='c62');
+   if(aide&&prev<aide.arr&&T>=aide.arr&&cmdChoice.pull22T==null&&cmdChoice.cadetsT==null){T=aide.arr;gapPrompt();}
+   if(T>=300){T=300;endCommand();}
+  } else if(T>=300){playing=false;}
+  updateUI();}
+ camera(dt);render();requestAnimationFrame(frame);}
+window.addEventListener('resize',()=>{resize();});
+resize();buildTerrain();updateUI();requestAnimationFrame(frame);
+</script>
+</body>
+</html>
