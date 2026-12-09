@@ -1,0 +1,475 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>Moles Solver (Study Tool)</title>
+<style>
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{margin:0;background:#0b0f17;color:#e6edf7;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;font-size:17px;line-height:1.45}
+  .wrap{max-width:560px;margin:0 auto;padding:12px 14px 40px}
+  .banner{background:#3a2a05;border:1px solid #b8860b;color:#ffd866;border-radius:12px;padding:10px 12px;font-weight:600;text-align:center;margin-bottom:14px}
+  h1{font-size:24px;margin:6px 0 12px}
+  label{display:block;font-weight:600;margin:14px 0 6px;color:#b9c6da}
+  select,input{width:100%;min-height:50px;font-size:18px;padding:10px 12px;border-radius:12px;border:1px solid #2c3a52;background:#131b2a;color:#e6edf7;-webkit-appearance:none;appearance:none}
+  select{background-image:linear-gradient(45deg,transparent 50%,#8fa3c0 50%),linear-gradient(135deg,#8fa3c0 50%,transparent 50%);background-position:calc(100% - 22px) 50%,calc(100% - 15px) 50%;background-size:7px 7px;background-repeat:no-repeat;padding-right:40px}
+  input:focus,select:focus{outline:2px solid #4aa3ff;border-color:#4aa3ff}
+  .massbox{margin-top:8px;background:#0f1726;border:1px dashed #2c3a52;border-radius:12px;padding:10px 12px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+  .massbox .mm{font-size:19px;font-weight:700;color:#7ee0a1}
+  .massbox .err{color:#ff8a8a;font-weight:600}
+  .massbox .parts{color:#9fb0c8;font-size:15px;margin-top:2px}
+  .trap{margin-top:8px;background:#2a1430;border:1px solid #b35cd6;color:#f0c8ff;border-radius:12px;padding:10px 12px}
+  .trap button{margin-top:8px;width:100%;min-height:46px;font-size:17px;font-weight:700;border-radius:10px;border:0;background:#b35cd6;color:#fff}
+  .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+  .chips button{min-height:44px;min-width:56px;padding:6px 14px;font-size:17px;border-radius:10px;border:1px solid #2c3a52;background:#131b2a;color:#e6edf7}
+  .chips button.on{background:#1f6feb;border-color:#1f6feb;color:#fff;font-weight:700}
+  .go{margin-top:18px;width:100%;min-height:56px;font-size:20px;font-weight:800;border:0;border-radius:14px;background:#238636;color:#fff}
+  .go:active{background:#1a6b2a}
+  .out{margin-top:18px}
+  .card{background:#111827;border:1px solid #23304a;border-radius:14px;padding:12px 14px;margin-top:10px}
+  .step .lab{font-size:14px;text-transform:uppercase;letter-spacing:.04em;color:#7f93b0;font-weight:700}
+  .step .calc{font-size:17px;margin-top:3px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+  .step .note{font-size:14px;color:#9fb0c8;margin-top:3px}
+  .ans{background:#0d2a1a;border-color:#238636}
+  .ans .lab{color:#7ee0a1;font-size:14px;text-transform:uppercase;letter-spacing:.04em;font-weight:700}
+  .ans .a{font-size:24px;font-weight:800;margin-top:4px;overflow-wrap:anywhere}
+  .ans .a.sec{font-size:17px;font-weight:600;color:#b9c6da}
+  .err{background:#3a1010;border:1px solid #c93c3c;color:#ffb3b3;border-radius:12px;padding:10px 12px;font-weight:600}
+  .hidden{display:none}
+  .map{margin-top:18px;font-size:15px;color:#9fb0c8}
+  .map summary{min-height:44px;display:flex;align-items:center;font-weight:700;color:#b9c6da;cursor:pointer}
+  .map pre{white-space:pre-wrap;font-size:14px;background:#0f1726;border-radius:10px;padding:10px;overflow-x:auto}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="banner">Study tool for checking homework. Not for use during a test.</div>
+  <h1>Moles Solver</h1>
+
+  <label for="type">1. Question type</label>
+  <select id="type"></select>
+
+  <div id="valueWrap">
+    <label for="value">2. Value</label>
+    <input id="value" type="text" inputmode="decimal" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="e.g. 20.0 or 3.14e23 or 3.14x10^23">
+    <div id="vuWrap" class="hidden">
+      <label>The value is in…</label>
+      <div class="chips" id="vuChips">
+        <button type="button" data-u="g" class="on">grams</button>
+        <button type="button" data-u="mol">moles</button>
+        <button type="button" data-u="particles">particles</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="formulaWrap">
+    <label for="formula">3. Formula (type it like Ca(NO3)2 or O2)</label>
+    <input id="formula" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="e.g. C6H12O6">
+    <div id="massbox" class="massbox"></div>
+    <div id="trap" class="trap hidden"></div>
+  </div>
+
+  <div id="elemWrap" class="hidden">
+    <label>4. Which element to count?</label>
+    <div class="chips" id="elemChips"></div>
+  </div>
+
+  <button class="go" id="go" type="button">Calculate</button>
+  <div id="out" class="out" aria-live="polite"></div>
+
+  <details class="map">
+    <summary>Show the mole map</summary>
+    <pre>grams ──÷ molar mass──▶ MOLES ──× 6.022×10²³──▶ particles
+grams ◀──× molar mass── MOLES ◀──÷ 6.022×10²³── particles
+                         MOLES ──× 22.4 L──▶ liters of gas at STP
+
+% element = (mass of that element in 1 mol ÷ molar mass) × 100
+atoms of one element = formula units × that element's subscript</pre>
+  </details>
+</div>
+
+<script>
+// ---- Moles solver logic (shared by page and tests) ----
+var MASS = {H:1.008,He:4.003,Li:6.94,Be:9.012,B:10.81,C:12.01,N:14.01,O:16.00,F:19.00,Ne:20.18,
+Na:22.99,Mg:24.31,Al:26.98,Si:28.09,P:30.97,S:32.07,Cl:35.45,Ar:39.95,K:39.10,Ca:40.08,
+Sc:44.96,Ti:47.87,V:50.94,Cr:52.00,Mn:54.94,Fe:55.85,Co:58.93,Ni:58.69,Cu:63.55,Zn:65.38,
+Ga:69.72,Ge:72.63,As:74.92,Se:78.97,Br:79.90,Kr:83.80,Rb:85.47,Sr:87.62,Y:88.91,Zr:91.22,
+Nb:92.91,Mo:95.95,Tc:98,Ru:101.1,Rh:102.9,Pd:106.4,Ag:107.9,Cd:112.4,In:114.8,Sn:118.7,
+Sb:121.8,Te:127.6,I:126.9,Xe:131.3,Cs:132.9,Ba:137.3,
+La:138.9,W:183.8,Pt:195.1,Au:197.0,Hg:200.6,Pb:207.2,Bi:209.0,U:238.0};
+var NA = 6.022e23, MOLAR_VOL = 22.4;
+var SUBS = '₀₁₂₃₄₅₆₇₈₉';
+function normFormula(f){
+  return String(f||'').replace(/\s/g,'').split(/[·*]/).map(function(seg){
+    var m = seg.match(/^(\d+)(.*)$/);
+    return m ? '(' + m[2] + ')' + m[1] : seg;
+  }).join('').replace(/\s/g,'').replace(/[₀-₉]/g,function(c){return String(SUBS.indexOf(c));})
+    .replace(/[()]/g,function(c){return c;}).replace(/[\[{]/g,'(').replace(/[\]}]/g,')');
+}
+// Recursive-descent parser. Returns {counts:{El:n}, order:[El...]} or throws Error.
+function parseFormula(raw){
+  var s = normFormula(raw), i = 0;
+  if(!s) throw new Error('Type a formula.');
+  function group(){
+    var counts = {}, order = [];
+    function add(el,n){ if(!(el in counts)){counts[el]=0; order.push(el);} counts[el]+=n; }
+    while(i < s.length && s[i] !== ')'){
+      var c = s[i];
+      if(c === '('){
+        i++; var inner = group();
+        if(s[i] !== ')') throw new Error('Missing a closing ) .');
+        i++; var m = number();
+        for(var k in inner.counts) add(k, inner.counts[k]*m);
+        inner.order.forEach(function(e){ if(order.indexOf(e)<0) order.push(e); });
+      } else if(/[A-Z]/.test(c)){
+        var el = c; i++;
+        if(i < s.length && /[a-z]/.test(s[i])){ el += s[i]; i++; }
+        if(!(el in MASS)) throw new Error('Unknown element "' + el + '". Check capital letters (Co is cobalt, CO is carbon monoxide).');
+        add(el, number());
+      } else {
+        throw new Error('Unexpected "' + c + '" in formula.');
+      }
+    }
+    return {counts:counts, order:order};
+  }
+  function number(){
+    var d = '';
+    while(i < s.length && /[0-9]/.test(s[i])){ d += s[i]; i++; }
+    if(d === '') return 1;
+    var n = parseInt(d,10);
+    if(n === 0) throw new Error('A subscript of 0 is not valid.');
+    return n;
+  }
+  var r = group();
+  if(i < s.length) throw new Error('Extra ")" in formula.');
+  return r;
+}
+function formulaMass(raw){
+  var p = parseFormula(raw), total = 0, parts = [];
+  p.order.forEach(function(e){
+    var n = p.counts[e], each = MASS[e], sub = n*each;
+    total += sub; parts.push({el:e, n:n, each:each, sub:sub});
+  });
+  return {counts:p.counts, order:p.order, total:total, parts:parts};
+}
+// ---- number formatting ----
+function sig(x, n){
+  n = n || 3;
+  if(!isFinite(x) || x === 0) return '0';
+  var v = parseFloat(x.toPrecision(n));
+  var a = Math.abs(v);
+  if(a >= 1e6 || a < 1e-3){
+    var ex = Math.floor(Math.log10(a) + 1e-12);
+    var mant = v / Math.pow(10, ex);
+    // fix rounding like 9.995 -> 10.0
+    if(Math.abs(parseFloat(mant.toPrecision(n))) >= 10){ mant /= 10; ex++; }
+    var ms = mant.toPrecision(n);
+    return {mant:ms, exp:ex};
+  }
+  var dec = n - 1 - Math.floor(Math.log10(a) + 1e-12);
+  if(dec < 0) dec = 0;
+  return v.toFixed(dec);
+}
+function sup(n){
+  var m = {'-':'⁻','0':'⁰','1':'¹','2':'²','3':'³','4':'⁴','5':'⁵','6':'⁶','7':'⁷','8':'⁸','9':'⁹'};
+  return String(n).split('').map(function(c){return m[c];}).join('');
+}
+function fmt(x, n){
+  var s = sig(x, n);
+  if(typeof s === 'object') return s.mant + '×10' + sup(s.exp);
+  return s;
+}
+function dec2(x){
+  // mass-like values: at least 2 decimals, no binary-float tails
+  var v = Number(Number(x).toPrecision(10));
+  var t = v.toFixed(2);
+  var full = String(v);
+  if(Math.abs(v) < 1e6 && full.indexOf('.') >= 0 && full.split('.')[1].length > 2) t = full;
+  return t;
+}
+function fmtInput(str, x){
+  var s = String(str||'').trim().replace(/\s/g,'').replace(/[×·]/g,'x').replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻]/g,function(c){
+    return {'⁰':'0','¹':'1','²':'2','³':'3','⁴':'4','⁵':'5','⁶':'6','⁷':'7','⁸':'8','⁹':'9','⁺':'+','⁻':'-'}[c];});
+  var m = s.match(/^([+-]?[0-9]*\.?[0-9]+)(?:x10\^?([+-]?[0-9]+)|e([+-]?[0-9]+))?$/i);
+  if(!m) return sig4(x);
+  var mant = m[1], ex = m[2] !== undefined ? parseInt(m[2],10) : (m[3] !== undefined ? parseInt(m[3],10) : null);
+  if(ex === null) return mant;
+  return mant + '×10' + sup(ex);
+}
+function sig4(x){ return fmt(x, 4); }
+function parseValue(str){
+  var s = String(str||'').trim().replace(/\s/g,'').replace(/,/g,'').replace(/[×·]/g,'x').replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻]/g,function(c){
+    return {'⁰':'0','¹':'1','²':'2','³':'3','⁴':'4','⁵':'5','⁶':'6','⁷':'7','⁸':'8','⁹':'9','⁺':'+','⁻':'-'}[c];});
+  var m = s.match(/^([+-]?[0-9]*\.?[0-9]+)(?:x10\^?([+-]?[0-9]+))?$/i);
+  if(!m) m = s.match(/^([+-]?[0-9]*\.?[0-9]+)e([+-]?[0-9]+)$/i);
+  if(!m) return NaN;
+  var v = parseFloat(m[1]);
+  if(m[2] !== undefined) v = v * Math.pow(10, parseInt(m[2],10));
+  return v;
+}
+// Sig-fig count of input string (simple rule)
+function inputSigFigs(str){
+  var s = String(str||'').trim().replace(/\s|,/g,'').replace(/[×·]/g,'x');
+  var m = s.match(/^([+-]?[0-9.]+)/);
+  if(!m) return 3;
+  var d = m[1].replace(/^[+-]/,'');
+  if(d.indexOf('.') >= 0) d = d.replace(/^0+/,'').replace('.','');
+  else d = d.replace(/^0+/,'').replace(/0+$/,'');
+  return Math.max(d.length, 1);
+}
+function sub(n){ return n === 1 ? '' : String(n).split('').map(function(c){return SUBS[+c];}).join(''); }
+function displayFormula(raw){
+  // render subscripts for display
+  return normFormula(raw).replace(/([A-Za-z)])(\d+)/g, function(_,a,d){return a + sub(parseInt(d,10));});
+}
+// ---- solve ----
+var DIATOMIC = {O:1,H:1,N:1,Cl:1,F:1,Br:1,I:1};
+function diatomicNote(raw){
+  var s = normFormula(raw);
+  if(DIATOMIC[s]) return s + '2';
+  return null;
+}
+var TYPES = {
+  g2mol:{label:'grams → moles', needsValue:true, needsFormula:true},
+  mol2g:{label:'moles → grams', needsValue:true, needsFormula:true},
+  mol2p:{label:'moles → particles', needsValue:true, needsFormula:false},
+  p2mol:{label:'particles → moles', needsValue:true, needsFormula:false},
+  mol2L:{label:'moles → liters at STP', needsValue:true, needsFormula:false},
+  L2mol:{label:'liters at STP → moles', needsValue:true, needsFormula:false},
+  pct:{label:'percent composition', needsValue:false, needsFormula:true},
+  fm:{label:'formula mass (molar mass)', needsValue:false, needsFormula:true},
+  g2p:{label:'grams → particles', needsValue:true, needsFormula:true},
+  elem:{label:'atoms of one element in a compound', needsValue:true, needsFormula:true, needsElement:true}
+};
+var PARTICLE_WORD = {particles:'particles'};
+function cancel(top, bottom){
+  return top + ' ' + bottom.replace(/^.*/, function(b){ return '× ' + bottom + '/' + b; });
+}
+// Steps are {calc:'...', unit:'...', result:'...', note:'...'}
+function solve(type, valueStr, formula, element, valueUnit){
+  var out = {steps:[], answers:[], warnings:[]};
+  var t = TYPES[type];
+  if(!t) throw new Error('Pick a question type.');
+  var v = NaN, vin = '';
+  if(t.needsValue){
+    v = parseValue(valueStr); vin = fmtInput(valueStr, v);
+    if(!isFinite(v)) throw new Error('Type a number in the value box (like 20.0, 3.14e23, or 3.14x10^23).');
+    if(v <= 0) throw new Error('The value must be greater than 0.');
+  }
+  var fm = null, F = '';
+  if(t.needsFormula){
+    fm = formulaMass(formula);
+    F = displayFormula(formula);
+  }
+  var M = fm ? fm.total : NaN;
+  var Ms = M.toFixed(2);
+  function breakdown(){
+    var terms = fm.parts.map(function(p){ return (p.n>1 ? p.n + '×' : '') + dec2(p.each); });
+    return (terms.length === 1 && fm.parts[0].n === 1) ? F + ' = ' + M.toFixed(2) + ' g/mol' : F + ' = ' + terms.join(' + ') + ' = ' + M.toFixed(2) + ' g/mol';
+  }
+  function massStep(){ out.steps.push({label:'Molar mass', calc: breakdown()}); }
+  var gUnit = 'g', srcUnit = valueUnit || 'g';
+  switch(type){
+    case 'fm':
+      massStep();
+      out.answers.push({text:'Molar mass of ' + F + ' = ' + M.toFixed(2) + ' g/mol', raw:M, unit:'g/mol'});
+      break;
+    case 'pct': {
+      massStep();
+      fm.parts.forEach(function(p){
+        var pct = p.sub / M * 100;
+        var el = p.el;
+        out.steps.push({label:'%' + el, calc:'(' + dec2(p.sub) + ' g ' + el + ' ÷ ' + Ms + ' g total) × 100 = ' + sig4(pct) + '%',
+          note:'%' + el + ' = (mass of ' + el + ' in 1 mol ÷ molar mass) × 100'});
+      });
+      fm.parts.forEach(function(p){
+        var pct = p.sub / M * 100;
+        out.answers.push({text:'%' + p.el + ' = ' + pct.toFixed(2) + '%', raw:pct, unit:'%', el:p.el});
+      });
+      var sum = fm.parts.reduce(function(a,p){return a + p.sub/M*100;},0);
+      out.steps.push({label:'Check', calc:'Percents add up to ' + sig4(sum) + '% ✓'});
+      break;
+    }
+    case 'g2mol': {
+      massStep();
+      var mol = v / M;
+      out.steps.push({label:'grams → moles', calc: vin + ' g ' + F + ' × (1 mol ' + F + ' / ' + Ms + ' g ' + F + ') = ' + sig4(mol) + ' mol',
+        note:'The g units cancel; moles are left.'});
+      out.answers.push({text: fmt(mol) + ' mol ' + F, raw:mol, unit:'mol'});
+      break;
+    }
+    case 'mol2g': {
+      massStep();
+      var g = v * M;
+      out.steps.push({label:'moles → grams', calc: vin + ' mol ' + F + ' × (' + Ms + ' g ' + F + ' / 1 mol ' + F + ') = ' + sig4(g) + ' g',
+        note:'The mol units cancel; grams are left.'});
+      out.answers.push({text: fmt(g) + ' g ' + F, raw:g, unit:'g'});
+      break;
+    }
+    case 'mol2p': {
+      var p1 = v * NA;
+      var Fs = formula ? displayFormula(formula) : '';
+      out.steps.push({label:'moles → particles', calc: vin + ' mol ' + Fs + ' × (6.022×10²³ particles / 1 mol) = ' + sig4(p1) + ' particles',
+        note:'The mol units cancel; particles are left.'});
+      out.answers.push({text: fmt(p1) + ' particles' + (Fs ? ' ' + Fs : ''), raw:p1, unit:'particles'});
+      break;
+    }
+    case 'p2mol': {
+      var m1 = v / NA;
+      var Fs2 = formula ? displayFormula(formula) : '';
+      out.steps.push({label:'particles → moles', calc: vin + ' particles ' + Fs2 + ' × (1 mol / 6.022×10²³ particles) = ' + sig4(m1) + ' mol',
+        note:'The particle units cancel; moles are left.'});
+      out.answers.push({text: fmt(m1) + ' mol' + (Fs2 ? ' ' + Fs2 : ''), raw:m1, unit:'mol'});
+      break;
+    }
+    case 'mol2L': {
+      var L = v * MOLAR_VOL;
+      var Fs3 = formula ? displayFormula(formula) : '';
+      out.steps.push({label:'moles → liters', calc: vin + ' mol ' + Fs3 + ' × (22.4 L / 1 mol) = ' + sig4(L) + ' L',
+        note:'The mol units cancel; liters are left. 22.4 L per mol is only for gases at STP.'});
+      out.answers.push({text: fmt(L) + ' L' + (Fs3 ? ' ' + Fs3 : ''), raw:L, unit:'L'});
+      break;
+    }
+    case 'L2mol': {
+      var m2 = v / MOLAR_VOL;
+      var Fs4 = formula ? displayFormula(formula) : '';
+      out.steps.push({label:'liters → moles', calc: vin + ' L ' + Fs4 + ' × (1 mol / 22.4 L) = ' + sig4(m2) + ' mol',
+        note:'The L units cancel; moles are left. 22.4 L per mol is only for gases at STP.'});
+      out.answers.push({text: fmt(m2) + ' mol' + (Fs4 ? ' ' + Fs4 : ''), raw:m2, unit:'mol'});
+      break;
+    }
+    case 'g2p': {
+      massStep();
+      var mol3 = v / M, p3 = mol3 * NA;
+      out.steps.push({label:'Step 1: grams → moles', calc: vin + ' g ' + F + ' × (1 mol / ' + Ms + ' g) = ' + sig4(mol3) + ' mol'});
+      out.steps.push({label:'Step 2: moles → particles', calc: sig4(mol3) + ' mol ' + F + ' × (6.022×10²³ particles / 1 mol) = ' + sig4(p3) + ' particles'});
+      out.answers.push({text: fmt(p3) + ' particles ' + F, raw:p3, unit:'particles'});
+      break;
+    }
+    case 'elem': {
+      if(!element) throw new Error('Pick which element to count.');
+      if(!(element in fm.counts)) throw new Error(element + ' is not in ' + F + '.');
+      massStep();
+      var k = fm.counts[element];
+      var moles, molecules;
+      if(valueUnit === 'mol'){
+        moles = v;
+        out.steps.push({label:'Given', calc: vin + ' mol ' + F});
+      } else if(valueUnit === 'particles'){
+        moles = v / NA;
+        out.steps.push({label:'Step 1: particles → moles', calc: vin + ' particles × (1 mol / 6.022×10²³ particles) = ' + sig4(moles) + ' mol'});
+      } else {
+        moles = v / M;
+        out.steps.push({label:'Step 1: grams → moles', calc: vin + ' g ' + F + ' × (1 mol / ' + Ms + ' g) = ' + sig4(moles) + ' mol'});
+      }
+      if(valueUnit !== 'particles'){
+        molecules = moles * NA;
+        out.steps.push({label:'Step ' + (out.steps.filter(function(s){return /^Step/.test(s.label);}).length+1) + ': moles → molecules (formula units)',
+          calc: sig4(moles) + ' mol ' + F + ' × (6.022×10²³ / 1 mol) = ' + sig4(molecules) + ' formula units'});
+      } else {
+        molecules = v;
+      }
+      var atoms = molecules * k;
+      out.steps.push({label:'Last step: × subscript of ' + element,
+        calc: sig4(molecules) + ' formula units ' + F + ' × (' + k + ' ' + element + ' atom' + (k>1?'s':'') + ' / 1 formula unit) = ' + sig4(atoms) + ' ' + element + ' atoms',
+        note:'Every formula unit of ' + F + ' has ' + k + ' ' + element + ' atom' + (k>1?'s':'') + '.'});
+      out.answers.push({text: fmt(atoms) + ' ' + element + ' atoms', raw:atoms, unit:'atoms'});
+      out.answers.push({text: fmt(moles) + ' mol ' + F + '  ·  ' + fmt(molecules) + ' formula units', raw:molecules, unit:'info', secondary:true});
+      break;
+    }
+  }
+  if(fm && diatomicNote(formula)){
+    var d2 = diatomicNote(formula);
+    out.warnings.push(F + ' alone is ' + M.toFixed(2) + ' g/mol. The gas is ' + displayFormula(d2) + ' = ' + formulaMass(d2).total.toFixed(2) + ' g/mol — did you mean ' + displayFormula(d2) + '?');
+  }
+  out.formula = F;
+  return out;
+}
+if(typeof module !== 'undefined') module.exports = {MASS:MASS, parseFormula:parseFormula, formulaMass:formulaMass, solve:solve, fmt:fmt, parseValue:parseValue, diatomicNote:diatomicNote, TYPES:TYPES};
+
+(function(){
+  var $ = function(id){return document.getElementById(id);};
+  var typeSel=$('type'), valueIn=$('value'), formulaIn=$('formula'), massbox=$('massbox'), trap=$('trap');
+  Object.keys(TYPES).forEach(function(k){ var o=document.createElement('option'); o.value=k; o.textContent=TYPES[k].label; typeSel.appendChild(o); });
+  var valueUnit='g', chosenEl=null;
+
+  function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+
+  function refreshType(){
+    var t=TYPES[typeSel.value];
+    $('valueWrap').classList.toggle('hidden', !t.needsValue);
+    $('formulaWrap').classList.toggle('hidden', false);
+    $('vuWrap').classList.toggle('hidden', typeSel.value!=='elem');
+    $('elemWrap').classList.toggle('hidden', !t.needsElement);
+    refreshFormula();
+  }
+  function refreshFormula(){
+    var f=formulaIn.value.trim();
+    trap.classList.add('hidden'); trap.innerHTML='';
+    if(!f){ massbox.innerHTML='<span class="parts">Molar mass shows here as you type.</span>'; refreshElems([]); return; }
+    try{
+      var fm=formulaMass(f), F=displayFormula(f);
+      var terms=fm.parts.map(function(p){return (p.n>1?p.n+'×':'')+p.each.toFixed(2);});
+      var detail=fm.parts.map(function(p){return p.el+(p.n>1?' ×'+p.n+' = '+(p.sub).toFixed(2):' = '+p.sub.toFixed(2));}).join(' · ');
+      massbox.innerHTML='<div class="mm">'+esc(F)+' = '+esc(terms.join(' + '))+' = '+fm.total.toFixed(2)+' g/mol</div>'+
+        (fm.parts.length>1?'<div class="parts">'+esc(detail)+'</div>':'');
+      var d=diatomicNote(f);
+      if(d){
+        var names={O:'Oxygen',H:'Hydrogen',N:'Nitrogen',Cl:'Chlorine',F:'Fluorine',Br:'Bromine',I:'Iodine'};
+        var m2=formulaMass(d).total;
+        trap.innerHTML=esc(names[f])+' gas is '+esc(displayFormula(d))+' = '+m2.toFixed(2)+' g/mol — did you mean '+esc(displayFormula(d))+'?'+
+          '<button type="button" id="trapBtn">Use '+esc(displayFormula(d))+'</button>';
+        trap.classList.remove('hidden');
+        $('trapBtn').onclick=function(){ formulaIn.value=d; refreshFormula(); };
+      }
+      refreshElems(fm.order);
+    }catch(e){ massbox.innerHTML='<span class="err">'+esc(e.message)+'</span>'; refreshElems([]); }
+  }
+  function refreshElems(order){
+    var box=$('elemChips'); box.innerHTML='';
+    if(chosenEl && order.indexOf(chosenEl)<0) chosenEl=null;
+    if(!chosenEl && order.length) chosenEl=order[0];
+    order.forEach(function(e){
+      var b=document.createElement('button'); b.type='button'; b.textContent=e;
+      if(e===chosenEl) b.className='on';
+      b.onclick=function(){ chosenEl=e; refreshElems(order); };
+      box.appendChild(b);
+    });
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('#vuChips button'), function(b){
+    b.onclick=function(){
+      valueUnit=b.getAttribute('data-u');
+      Array.prototype.forEach.call(document.querySelectorAll('#vuChips button'), function(x){x.classList.toggle('on', x===b);});
+    };
+  });
+
+  function render(r){
+    var h='';
+    if(r.warnings && r.warnings.length) r.warnings.forEach(function(w){ h+='<div class="trap" style="margin-top:10px">'+esc(w)+'</div>'; });
+    r.steps.forEach(function(s){
+      h+='<div class="card step"><div class="lab">'+esc(s.label)+'</div><div class="calc">'+esc(s.calc)+'</div>'+(s.note?'<div class="note">'+esc(s.note)+'</div>':'')+'</div>';
+    });
+    h+='<div class="card ans"><div class="lab">Answer</div>';
+    r.answers.forEach(function(a){ h+='<div class="a'+(a.secondary?' sec':'')+'">'+esc(a.text)+'</div>'; });
+    h+='</div>';
+    $('out').innerHTML=h;
+  }
+  $('go').onclick=function(){
+    try{
+      var t=TYPES[typeSel.value];
+      var f=formulaIn.value.trim();
+      if(!t.needsFormula && f){ try{ parseFormula(f); }catch(e){ f=''; } }
+      var r=solve(typeSel.value, valueIn.value, f, chosenEl, valueUnit);
+      render(r);
+    }catch(e){ $('out').innerHTML='<div class="err">'+esc(e.message)+'</div>'; }
+  };
+  [valueIn, formulaIn].forEach(function(inp){ inp.addEventListener('keydown', function(ev){ if(ev.key==='Enter'){ inp.blur(); $('go').click(); } }); });
+  typeSel.onchange=refreshType;
+  formulaIn.oninput=refreshFormula;
+  refreshType();
+})();
+</script>
+</body>
+</html>
